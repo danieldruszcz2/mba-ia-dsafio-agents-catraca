@@ -217,7 +217,7 @@ Ambiente, esquema de dados, autenticação e seed. Tudo que as outras features p
 
 | Provê    | O quê                                                                                                                         | Interface de referência                                                     |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| F01.P1   | Harness: subir, derrubar, gates, seed automática                                                                              | `scripts/up.sh`, `scripts/down.sh`, `scripts/gates.sh`, `compose.yaml`      |
+| F01.P1   | Harness: subir, derrubar, gates, seed automática e utilitário de login via curl (sessão + token CSRF) para os contratos       | `scripts/up.sh`, `scripts/down.sh`, `scripts/gates.sh`, `scripts/login.sh`, `compose.yaml` |
 | F01.P2   | Esquema completo (seção 7), entidades e repositórios, com leitura do evento sob lock de escrita                                | `domain.Event`, `domain.Ticket`, `domain.PaymentJob`, `EventRepository.findByIdForUpdate(id)` |
 | F01.P3   | Cadastro de participante, login, logout, sessão e papéis; área `/organizador/**` só para `ORGANIZER`                           | `identity.CurrentUser` (id, nome, papel), regras do `SecurityFilterChain` web |
 | F01.P4   | Seed idempotente: organizador A, organizador B e participante                                                                 | `identity.SeedRunner`                                                       |
@@ -438,7 +438,7 @@ Cada aresta do grafo tem pelo menos um critério. O critério entra no contrato 
 
 ### Critério de integração final
 
-- **CI-01.** Depois do último merge, o fluxo de aceitação completo (todas as regras, com vitrine e API juntas) passa contra a main a partir de um clone limpo, no modo padrão do gateway. Coberto no contrato da F07, a última feature.
+- **CI-01.** Depois do último merge, o fluxo de aceitação completo (todas as regras, com vitrine e API juntas, `scripts/aceitacao.sh`) passa contra a main a partir de um clone limpo, no modo padrão do gateway. Coberto no contrato da F07, a última feature.
 
 ---
 
