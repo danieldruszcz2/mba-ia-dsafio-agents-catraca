@@ -4,8 +4,8 @@
 | --------- | --------------------------------------- |
 | Feature   | F02                                     |
 | Wave      | W2                                      |
-| PRD       | `docs/prd.md`, seção 8.3                |
-| Status    | rascunho                                |
+| PRD       | `docs/prd.md` (versão 1.1), seção 8.3   |
+| Status    | aprovada                                |
 
 ## 1. Objetivo
 
@@ -31,8 +31,9 @@
 Convenções desta seção:
 
 - Pacotes: `br.com.catraca.events` (serviços, consultas, exceções, entrada de formulário) e `br.com.catraca.events.web` (controllers, ponto de extensão, views).
-- `Event`, `EventStatus`, `Ticket` e `TicketStatus` são os tipos da F01 (`br.com.catraca.domain`). `CurrentUser` é `br.com.catraca.identity.CurrentUser`.
-- Id de evento: `String` (`evt_...`). Id de usuário: escrito como `Long` nesta spec, que é o tipo esperado de `CurrentUser.id()`. Se a F01 adotar outro tipo, as assinaturas trocam só o tipo desse parâmetro.
+- `Event`, `EventStatus`, `Ticket` e `TicketStatus` são os tipos da F01 (`br.com.catraca.domain`). As entidades não têm associações JPA: `Event.organizerId` (`Long`) e `Ticket.eventId` (`String`) são ids simples.
+- Id de evento: `String` no formato `evt_` + 8 caracteres `[a-z0-9]`, gerado na aplicação por `shared.Ids`. Id de usuário: `Long` (AGENTS.md, Convenções técnicas).
+- `CurrentUser` é `br.com.catraca.identity.CurrentUser`, o próprio principal do Spring Security, com `id`, `name`, `email` e `role`. Nos controllers: `@AuthenticationPrincipal CurrentUser user`. Nas views, o mesmo objeto chega pelo `@ControllerAdvice` da F01.
 - Todas as exceções abaixo estendem `RuntimeException` e ficam em `br.com.catraca.events`.
 
 ### F02.P1: `events.EventService`
@@ -115,8 +116,9 @@ public class EventCancelledException extends RuntimeException {
 Comportamento:
 
 - `create` grava um `Event` com id de `shared.Ids`, `organizerId`, os campos validados, `status = DRAFT`, `publishedAt = null` e `cancelledAt = null`.
-- `update` altera `name`, `startsAt`, `venue`, `capacity` e `priceCents` e não toca em `status`, `publishedAt`, `cancelledAt` nem em nenhum ingresso. A edição vale para `DRAFT` e `PUBLISHED`.
-- R01 vale ao criar e ao editar: `startsAt` precisa ser estritamente posterior a `clock.instant()`.
+- `update` altera `name`, `startsAt`, `venue`, `capacity` e `priceCents` e não toca em `status`, `publishedAt`, `cancelledAt` nem em nenhum ingresso. Todos os campos são editáveis em `DRAFT` e `PUBLISHED`; só `CANCELLED` bloqueia (decisão D3, seção 5).
+- R01 vale ao criar e em **toda** edição: `startsAt` precisa ser estritamente posterior a `clock.instant()`, mesmo quando a data enviada é a já gravada. Um evento cuja data já passou não aceita mais nenhuma edição (decisão D1).
+- `publish` não valida a data: um rascunho com data passada pode ser publicado (decisão D2).
 - R03: na edição, se `capacity < seatService.occupiedSeats(eventId)` (contado sob o lock do evento), a violação é no campo `capacity`.
 - A conversão de texto para valores (preço, data, lotação) e as mensagens estão na seção 8. Ficam em classes internas do pacote (`events.PriceInput`, `events.EventInput`), cobertas por testes unitários.
 
@@ -150,6 +152,9 @@ public class EventCatalog {
     public static boolean isOnSale(Event event);   // event.getStatus() == EventStatus.PUBLISHED
 }
 ```
+
+- "Publicado e não cancelado" (R02) é `status = PUBLISHED`: os triggers da F01 só deixam um evento sair de `PUBLISHED` para `CANCELLED` (seção 6).
+- O catálogo não filtra por data: um evento publicado continua à venda depois da data de início (decisão D2).
 
 ### F02.P3: `events.SeatService`
 
@@ -208,6 +213,7 @@ public interface ManagementSection {
     /**
      * Dados da seção. O fragmento lê esses dados na variável local `secao`.
      * Pode conter valores nulos (use HashMap; Map.of não aceita null). Somente leitura: roda em transação readOnly.
+     * Com open-in-view=false, a renderização acontece fora da transação: devolva dados prontos (valores simples ou DTOs).
      */
     Map<String, Object> model(ManagementContext context);
 }
@@ -273,12 +279,13 @@ A F02 envolve cada fragmento num `<section id="secao-{key}">`, e a seção não 
 
 1. Crie no **próprio pacote** um `@Component` que implementa `ManagementSection`, e o template em `templates/<pacote>/secao.html`. Não edite nenhum arquivo da F02.
 2. Keys e ordens reservadas, para evitar colisão na W4: `painel` (F06) = 100, `checkin` (F05) = 200, `cancelamento` (F07) = 900.
-3. Nomes reservados pela F02 no model da página: `event`, `managementSections`, `secao`, `form`. Atributos que outra feature põe no model ou em flash levam o prefixo da sua key (ex.: `checkinMessage`).
+3. Nomes reservados pela F02 no model da página: `event`, `managementSections`, `secao`, `form`. O atributo global com o `CurrentUser`, posto pelo advice da F01, também não pode ser reutilizado. Atributos que outra feature põe no model ou em flash levam o prefixo da sua key (ex.: `checkinMessage`).
 4. Formulários dentro da seção usam `th:action`, para o token CSRF entrar automaticamente.
 5. A rota POST da seção fica no controller da própria feature (ex.: `POST /organizador/eventos/{id}/checkin`), chama `OrganizerEvents.requireOwned` (direto ou pelo seu serviço) e responde de um destes dois jeitos:
    - PRG: `redirect:/organizador/eventos/{id}` com `RedirectAttributes.addFlashAttribute(...)`. O atributo chega em `context.attributes()` e no model da página.
    - Render direto: `model.addAttribute(...)` e `return managementPage.render(user, id, model)`.
 6. Uma exceção em `model()` derruba a página (500). É intencional: falha cedo, coberta pelos testes de cada feature.
+7. `spring.jpa.open-in-view=false` (F01): tudo o que o fragmento exibe sai pronto de `model()`. O fragmento não chama serviço nem dispara consulta.
 
 **Exemplo completo de seção (ilustrativo: os detalhes reais do check-in são da spec da F05):**
 
@@ -362,23 +369,45 @@ public class OrganizerEventNotFoundException extends RuntimeException {}
 
 Qualquer controller, inclusive os de F05, F06 e F07, que deixe essas exceções propagarem recebe a mesma resposta. A F04 (API JSON) não chama esses métodos.
 
+As duas views usam o `layout.html`. Views de `@ExceptionHandler` não passam pelos `@ModelAttribute` do advice da F01, então os handlers do `EventErrorAdvice` recebem `@AuthenticationPrincipal CurrentUser user` e o põem no model com o mesmo nome de atributo usado pela F01. Assim o layout mostra a navegação do organizador logado também nas páginas de erro.
+
 ## 4. Consumes (o que esta feature usa das outras)
+
+Conforme o PRD 1.1 (seção 8.3), a F02 consome F01.P2, F01.P3, F01.P5 e F01.P6, e usa como infraestrutura F01.P1 e F01.P4 (PRD 8.1, "Infraestrutura transversal").
 
 | Item   | De  | Nome de referência                                     | Como a F02 usa                                                                                                  |
 | ------ | --- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| F01.P1 | F01 | `scripts/up.sh`, `scripts/gates.sh`, `scripts/login.sh`, `compose.yaml` (serviço `db`) | Contrato (subida, login com cookie jar, `psql` no serviço `db`) e gates com PostgreSQL real          |
-| F01.P2 | F01 | `domain.Event`, `domain.EventStatus`, `domain.Ticket`, `domain.TicketStatus` | Entidades lidas e gravadas (só `Event`); `Ticket` só na contagem de vagas                       |
-| F01.P2 | F01 | `EventRepository.findByIdForUpdate(id)`                | Leitura com `PESSIMISTIC_WRITE` (`SELECT … FOR UPDATE`) em `requireOwnedForUpdate` e `findOnSaleForUpdate`. Esperado: `Optional<Event>` |
+| F01.P1 (infraestrutura) | F01 | `scripts/up.sh`, `scripts/gates.sh`, `compose.yaml` (serviço `db`) | Subida do ambiente do contrato, gates com PostgreSQL real e `psql` no serviço `db` para inserir ingressos e simular o cancelamento |
+| F01.P1 (infraestrutura) | F01 | `scripts/login.sh <email> <senha> <cookiejar>`, `scripts/csrf.sh <cookiejar>`, `scripts/post.sh <cookiejar> <caminho> [campo=valor...]` | No contrato: `login.sh` recria o cookie jar autenticado; `post.sh` faz o POST com o token CSRF (obtido por `csrf.sh` em `GET /csrf`) e imprime `HTTP <código>`, `Location: <url>` e o corpo |
+| F01.P1 (infraestrutura) | F01 | Saída do `gates.sh`                                    | Linhas do Surefire por classe no log; o contrato confere as classes `*Test` da F02 (CT-F02-13)                  |
+| F01.P2 | F01 | `domain.Event`, `domain.EventStatus`, `domain.Ticket`, `domain.TicketStatus` | Entidades sem associações JPA (`organizerId` `Long`, `eventId` `String`). A F02 grava só `Event`; `Ticket` só na contagem de vagas. `ddl-auto=validate` e `open-in-view=false` |
+| F01.P2 | F01 | `EventRepository.findByIdForUpdate(id)` → `Optional<Event>` | Leitura com `PESSIMISTIC_WRITE` (`SELECT … FOR UPDATE`) em `requireOwnedForUpdate` e `findOnSaleForUpdate`, sempre como primeira carga do evento na transação |
 | F01.P2 | F01 | `EventRepository.save(event)`                          | Persistir criação e edição                                                                                       |
-| F01.P3 | F01 | `identity.CurrentUser` (id, nome, papel)               | Organizador logado nos controllers (esperado: `@AuthenticationPrincipal CurrentUser user`)                      |
-| F01.P3 | F01 | `SecurityFilterChain` web                              | `/organizador/**` só para `ORGANIZER`; CSRF ligado; visitante vai para o login. A F02 não cria regra de segurança |
-| F01.P4 | F01 | `identity.SeedRunner`                                  | Organizadores A e B e participante, usados no contrato                                                           |
-| F01.P5 | F01 | `templates/layout.html`                                | Todas as páginas da F02 usam o layout, conforme a interface definida na spec da F01. O link "área do organizador" do layout aponta para `/organizador/eventos` |
-| F01.P6 | F01 | `shared.Ids`                                           | Id `evt_...` do evento novo                                                                                      |
+| F01.P2 | F01 | Triggers de guarda no banco                            | Segunda linha de defesa das transições de evento e de ingresso (seção 6)                                         |
+| F01.P3 | F01 | `identity.CurrentUser` (`id`, `name`, `email`, `role`) | Principal do Spring Security: `@AuthenticationPrincipal CurrentUser user` nos controllers. O mesmo objeto vai para as views pelo `@ControllerAdvice` da F01 |
+| F01.P3 | F01 | `SecurityFilterChain` web                              | `/organizador/**` só para `ORGANIZER`; CSRF ligado; sessão só por cookie. Visitante → `302` para `/entrar` (volta à página pedida depois do login); participante → `403` com a página "Acesso negado". A F02 não cria regra de segurança |
+| F01.P4 (infraestrutura) | F01 | `identity.SeedRunner`                     | Organizadores A e B e participante, usados no contrato                                                           |
+| F01.P5 | F01 | `templates/layout.html` e página `/organizador`        | Todas as páginas da F02 usam o layout. O link "Área do organizador" do layout leva a `/organizador` (página da F01), que tem o link "Meus eventos" para `/organizador/eventos`. A F02 não edita esses arquivos |
+| F01.P6 | F01 | `shared.Ids`                                           | Id `evt_` + 8 caracteres `[a-z0-9]` do evento novo                                                               |
 | F01.P6 | F01 | `shared.Money`                                         | Exibição do preço no formato `R$ 100,00` (espaço comum)                                                          |
-| F01.P6 | F01 | bean `Clock`                                           | "Agora" de R01 e `publishedAt`. Testes usam Clock fixo                                                           |
+| F01.P6 | F01 | bean `Clock`                                           | "Agora" de R01 e `publishedAt`. Nos testes, `AdjustableClock`                                                    |
+| `testsupport` (AGENTS.md, regra 11) | F01 | `br.com.catraca.testsupport`: `IntegrationTestBase`, `DatabaseCleaner`, `TestUsers`, `AdjustableClock`, `DomainFixtures`, `BrowserSession` | Base de todos os testes de integração da F02, sem editar o pacote (seção 10)                     |
 
 ## 5. Decisões técnicas
+
+**Decisões de produto** (pontos que o PRD deixa em aberto; aprovadas):
+
+| Decisão | Alternativas consideradas | Motivo |
+| ------- | ------------------------- | ------ |
+| **D1.** R01 ao pé da letra na edição: toda edição valida que `startsAt` está no futuro, mesmo sem mudança de data, com a mensagem `A data de início precisa estar no futuro.` Um evento cuja data já passou não aceita mais nenhuma edição (nem de preço ou lotação) | Validar a data só quando ela muda; liberar preço e lotação de eventos passados | R01 diz "ao criar e ao editar". O formulário sempre reenvia a data, e comparar com o valor gravado criaria uma regra que o PRD não tem |
+| **D2.** A publicação não valida a data, e o catálogo não filtra eventos passados | Rejeitar a publicação de evento passado; filtrar `startsAt > agora` no catálogo | R01 só fala de criar e editar; R02 define o catálogo como "publicado e não cancelado". Filtro por data fica registrado como evolução (seção 11) |
+| **D3.** Todos os campos são editáveis em `DRAFT` e `PUBLISHED`; só `CANCELLED` bloqueia | Travar nome, data e local depois de publicado | R03 prevê mudar lotação e preço com o evento à venda; o PRD não restringe os demais campos, e R11 só bloqueia o cancelado |
+| **D4.** Limites: nome e local com até 120 caracteres; lotação até 1.000.000; preço até R$ 1.000.000,00, com no máximo 2 casas decimais e sem separador de milhar (`1.000,00` é rejeitado pela regra de formato). Mensagens na seção 8 | Só os mínimos do PRD | Evita estouro de coluna e de `int`/`long`, e cada rejeição tem mensagem exata, verificável por curl. `1.000,00` é ambíguo entre milhar e decimal |
+| **D5.** O resumo da página de gestão mostra "Vagas ocupadas" e "Vagas disponíveis", com ids `evento-vagas-ocupadas` e `evento-vagas-disponiveis` | Deixar as vagas só para o painel da F06 | Torna CA-F02-06 verificável já na W2. Os ids próprios não colidem com o painel; os dois usam o `SeatService` e mostram o mesmo valor |
+| **D6.** Rótulos de status do evento: `rascunho`, `publicado` e `cancelado`. "Meus eventos" lista todos os status, por data de início crescente (desempate por id), e mostra `Você ainda não tem eventos.` quando a lista está vazia | Esconder cancelados; ordenar por criação | Minúsculos, como os rótulos de ingresso (PRD 3). O organizador precisa chegar à página de gestão de um evento cancelado |
+| **D7.** "Publicado e não cancelado" (R02) = `status = PUBLISHED` | Conferir também `cancelledAt` | Os triggers da F01 só permitem `PUBLISHED → CANCELLED`, e um cancelado não volta: `PUBLISHED` já implica não cancelado |
+
+**Decisões de implementação:**
 
 | Decisão | Alternativas consideradas | Motivo |
 | ------- | ------------------------- | ------ |
@@ -395,8 +424,9 @@ Qualquer controller, inclusive os de F05, F06 e F07, que deixe essas exceções 
 | Dados da seção como `Map<String, Object>` na variável `secao` | Tipo genérico por seção | Sem genéricos no template; SpEL acessa mapa por `secao.chave` |
 | `EventForm` como classe JavaBean | `record` | `th:field` usa o `BeanWrapper` do Spring, que precisa de getters/setters |
 | Publicar evento já publicado = sem efeito (`302`, `publishedAt` mantido) | `409` | Clique duplo ou reenvio não é erro do usuário; o estado final é o pedido |
-| Repositórios novos no pacote da F02 (`events.OrganizerEventQueries`, `events.TicketCountQueries`, `extends Repository<…>`, consultas derivadas como `countByEventIdAndStatusIn`) | Acrescentar métodos ao `EventRepository` da F01 | AGENTS.md, regra 9: consultas novas no pacote da própria feature. As consultas derivadas resolvem `eventId`/`organizerId` como coluna ou como `event.id`/`organizer.id`, qualquer que seja o mapeamento da F01 |
-| Nomes dos testes terminam em `Test` | `*IT` | O Surefire roda `*Test` por padrão, seja qual for a configuração de Failsafe da F01 |
+| Repositórios novos no pacote da F02: `events.OrganizerEventQueries extends Repository<Event, String>` (`findByOrganizerIdOrderByStartsAtAscIdAsc`, `findByStatusOrderByStartsAtAscIdAsc`, `findByIdAndStatus`) e `events.TicketCountQueries extends Repository<Ticket, String>` (`countByEventIdAndStatusIn` e uma consulta JPQL agrupada por `eventId` para o lote) | Acrescentar métodos ao `EventRepository` da F01 | AGENTS.md, regra 9: consultas novas no pacote da própria feature. Como as entidades guardam ids simples (`organizerId`, `eventId`), as consultas derivadas não precisam de join |
+| Testes de integração sobre o pacote `testsupport` da F01, com nomes terminados em `Test` | Infraestrutura de teste própria; sufixo `*IT` | AGENTS.md, regra 11, e convenção de testes: o Surefire roda `*Test` no `./mvnw verify`, e o `gates.sh` mostra uma linha por classe |
+| Contrato com os scripts da F01 (`login.sh`, `post.sh`) e com `psql` no serviço `db` para inserir ingressos e simular o cancelamento | Funções próprias de CSRF; esperar a F03 e a F07 | Os scripts são a interface comum de todos os contratos. Na W2 ainda não há compra nem cancelamento; o SQL respeita os triggers (o evento é publicado pela interface antes do cancelamento simulado) |
 
 ## 6. Modelo de dados
 
@@ -406,17 +436,32 @@ A F02 não cria migration. Ela usa o esquema completo da F01 (PRD seção 7):
 | --------- | ------------- | ------- |
 | `events`  | insere, lê, altera | Insere `id`, `organizer_id`, `name`, `starts_at`, `venue`, `capacity`, `price_cents`, `status = 'DRAFT'`. Altera `name`, `starts_at`, `venue`, `capacity`, `price_cents` (edição) e `status = 'PUBLISHED'` com `published_at` (publicação). **Nunca** grava `cancelled_at` nem `status = 'CANCELLED'` (F07) |
 | `tickets` | só lê         | `event_id`, `status` (contagem `PENDING` + `CONFIRMED`). **Nunca** altera ingresso: `price_cents` fica intacto (R03) |
-| `users`   | não acessa diretamente | O organizador vem de `CurrentUser` |
+| `users`   | não acessa diretamente | O organizador vem de `CurrentUser`; `events.organizer_id` guarda o id (`Long`) |
+| `payment_jobs` | não acessa | É da F03 |
 
-Nomes físicos assumidos no contrato: tabelas `events` e `tickets`, colunas em snake_case, enums gravados como texto (`'DRAFT'`, `'PENDING'`…) e `starts_at` como `timestamptz`.
+Convenções físicas (AGENTS.md, Convenções técnicas): tabelas `users`, `events`, `tickets` e `payment_jobs`, colunas em snake_case, enums gravados como texto (`'DRAFT'`, `'PENDING'`…) e datas como `timestamptz`. As colunas de `tickets` são as do PRD, seção 7, em snake_case: `id`, `event_id`, `code`, `status`, `price_cents`, `channel`, `participant_id`, `buyer_email`, `card_last4`, `checked_in_at`, `created_at`. O contrato insere ingressos com essas colunas.
+
+**Triggers de guarda no banco** (criados pela F01):
+
+| Guarda | Efeito para a F02 |
+| ------ | ----------------- |
+| Eventos só fazem `DRAFT → PUBLISHED` e `PUBLISHED → CANCELLED` | A F02 só faz `DRAFT → PUBLISHED`. A edição mantém o status, e o Hibernate regrava todas as colunas: a F02 depende de que os triggers aceitem o UPDATE que não muda o status, e o `EventServiceIntegrationTest` prova isso em `DRAFT` e em `PUBLISHED` (seção 11, item 1) |
+| Evento `CANCELLED` não aceita UPDATE de nenhum campo | O `EventService` recusa antes de gravar (`409`); o trigger é a segunda linha de defesa. Um `500` nessa situação indica que a checagem da F02 falhou |
+| Ingressos só fazem `PENDING → CONFIRMED \| DECLINED \| CANCELLED` e `CONFIRMED → REFUNDED` | A F02 não altera ingressos |
+| `tickets.price_cents` é imutável | Garante no banco a parte de R03 que a F02 já respeita (nunca escreve em `tickets`) |
+| `checked_in_at` só com `CONFIRMED` | Não afeta a F02 |
+
+Consequências para testes e contrato: um evento só chega a `CANCELLED` passando por `PUBLISHED`. Nos testes, `DomainFixtures` monta esse caminho; no contrato, o evento é publicado pela interface antes do UPDATE que simula a F07. INSERT de ingressos direto no banco continua permitido.
 
 ## 7. Rotas e telas
 
-Todas as rotas exigem papel `ORGANIZER` (regra da F01). Visitante vai para o login (`302`); participante recebe `403`.
+Todas as rotas exigem papel `ORGANIZER` (regra da F01). Visitante: `302` para `/entrar`, e depois do login volta à página pedida. Participante: `403` com a página "Acesso negado" da F01.
+
+Navegação até a área: o link "Área do organizador" do layout leva a `/organizador` (página da F01), que tem o link "Meus eventos" para `/organizador/eventos`. Depois do login, o organizador cai em `/organizador`.
 
 | Método | Rota                                  | Quem acessa              | Comportamento |
 | ------ | ------------------------------------- | ------------------------ | ------------- |
-| GET    | `/organizador/eventos`                | organizador              | `200`, lista "Meus eventos" só com os eventos do organizador logado |
+| GET    | `/organizador/eventos`                | organizador              | `200`, lista "Meus eventos" só com os eventos do organizador logado, em todos os status, por data de início crescente |
 | GET    | `/organizador/eventos/novo`           | organizador              | `200`, formulário vazio |
 | POST   | `/organizador/eventos`                | organizador              | Válido: cria rascunho, `302` → `/organizador/eventos/{id}`. Inválido: `422` com o formulário e as mensagens |
 | GET    | `/organizador/eventos/{id}`           | organizador dono         | `200`, página de gestão (R04). Não dono ou inexistente: `404` |
@@ -444,7 +489,7 @@ Todos os formulários são `method="post"` com `th:action`, e o Spring Security 
 <p id="lista-vazia">Você ainda não tem eventos.</p>   <!-- só quando a lista está vazia -->
 ```
 
-**Formulário** (`form.html`): título `Novo evento` ou `Editar evento`. Campos: `name` (texto), `startsAt` (`datetime-local`), `venue` (texto), `capacity` (`number`, `min=1`, `step=1`) e `price` (texto, `inputmode="decimal"`, aceita vírgula). O erro de cada campo aparece em `<p class="erro" id="erro-{campo}">mensagem</p>`. Na edição, os valores vêm de `EventForm.of(evento)`, com `startsAt` = `2030-12-05T21:00` e `price` = `100,00`.
+**Formulário** (`form.html`): título `Novo evento` ou `Editar evento`. Campos: `name` (texto), `startsAt` (`datetime-local`), `venue` (texto), `capacity` (`number`, `min=1`, `step=1`) e `price` (texto, `inputmode="decimal"`, aceita vírgula). O erro de cada campo aparece em `<p class="erro" id="erro-{campo}">mensagem</p>`. Na edição, os valores vêm de `EventForm.of(evento)`, com `startsAt` = `2030-12-05T21:00` e `price` = `100,00` (sem separador de milhar: `1234567` centavos → `12345,67`, para que o formulário possa ser reenviado sem mudança).
 
 **Página de gestão** (`gestao.html`):
 
@@ -466,11 +511,11 @@ Todos os formulários são `method="post"` com `th:action`, e o Spring Security 
 <section class="secao-gestao" id="secao-{key}">…</section>                                     <!-- uma por seção registrada -->
 ```
 
-Rótulos de status do evento: `DRAFT` → `rascunho`, `PUBLISHED` → `publicado`, `CANCELLED` → `cancelado`.
+Rótulos de status do evento (D6), na lista e na página de gestão: `DRAFT` → `rascunho`, `PUBLISHED` → `publicado`, `CANCELLED` → `cancelado`. As vagas do resumo (D5) vêm do `SeatService`: em evento cancelado, "Vagas disponíveis" mostra `0`.
 
 ## 8. Erros, validações e mensagens exatas
 
-**Normalização:** todos os campos passam por `trim`. Cada campo mostra no máximo uma mensagem: a da primeira regra que falhar, na ordem da tabela.
+**Normalização:** todos os campos passam por `trim`. Cada campo mostra no máximo uma mensagem: a da primeira regra que falhar, na ordem da tabela. Os limites são os da decisão D4.
 
 | Campo      | Regra (em ordem)                                                         | Mensagem exata |
 | ---------- | ------------------------------------------------------------------------ | -------------- |
@@ -493,6 +538,8 @@ Conversões:
 - Preço: troca `,` por `.`, `new BigDecimal(…)`, `movePointRight(2)`, `longValueExact()`. Exemplos: `100` → 10000, `100,00` → 10000, `100.00` → 10000, `99,9` → 9990. A lotação é lida como `BigInteger` antes da faixa, para não estourar com valores enormes.
 - Data: `2030-12-05T21:00` → `2030-12-06T00:00:00Z`. Igual a "agora" não é futuro.
 
+Regras de data (D1 e D2): a checagem de futuro vale em toda edição, mesmo quando a data enviada é a gravada; a publicação não checa a data.
+
 Respostas:
 
 | Situação                                   | Status | Corpo |
@@ -500,6 +547,8 @@ Respostas:
 | Formulário inválido (criar ou editar)      | `422`  | Formulário com os valores digitados e `<p class="erro" id="erro-{campo}">` |
 | Evento inexistente ou de outro organizador | `404`  | `events/nao-encontrado`: `Evento não encontrado.`, sem nenhum dado do evento |
 | Editar ou publicar evento cancelado        | `409`  | `events/cancelado`: `Evento cancelado não pode ser editado nem publicado.` |
+| Visitante em qualquer rota da seção 7      | `302`  | Para `/entrar` (F01) |
+| Participante em qualquer rota da seção 7   | `403`  | Página "Acesso negado" (F01) |
 | POST sem token CSRF                        | `403`  | Comportamento do Spring Security (F01) |
 
 O Thymeleaf (`th:text`) só escapa `& < > " '`, então acentos saem em UTF-8 e as mensagens são encontradas por `grep -F`. As mensagens não usam aspas nem apóstrofos.
@@ -513,30 +562,35 @@ O Thymeleaf (`th:text`) só escapa `& < > " '`, então acentos saem em UTF-8 e a
 - **Publicação repetida:** idempotente sob lock (`publishedAt` não muda).
 - **Leituras de exibição** (lista, página de gestão, catálogo, vagas na vitrine) não usam lock: são fotografias.
 - **Preço (R03):** a F02 nunca escreve em `tickets`. O preço vigente é lido pela compra sob o mesmo lock.
+- **Segunda linha de defesa:** os triggers da F01 (seção 6) recusam transições de status inválidas e qualquer UPDATE em evento cancelado, mesmo que um bug passe pela checagem do serviço.
 
 ## 10. Estratégia de testes
 
-Infraestrutura:
+Infraestrutura (pacote `br.com.catraca.testsupport` da F01, usado sem edição):
 
-- Integração com PostgreSQL real do perfil de gates do compose (F01), sem banco em memória.
-- `Clock` fixo em `2026-12-30T12:00:00-03:00` (override do bean com `@TestBean` ou o mecanismo de teste da F01).
-- MockMvc (`MockMvcTester`) com Spring Security ativo. Autenticação pelo mecanismo de teste da F01 para `CurrentUser`; organizadores e participante criados pelo próprio teste.
+- Integração com PostgreSQL real do perfil de gates do compose, sem banco em memória: os testes de integração estendem `IntegrationTestBase`, e o `DatabaseCleaner` isola um teste do outro. Os triggers de guarda estão ativos nos testes.
+- Relógio: `AdjustableClock`, posto em `2026-12-30T12:00:00-03:00` no início de cada teste e adiantado nos casos de evento cuja data já passou (D1 e D2).
+- Usuários: organizadores A e B e participante vêm de `TestUsers`, como `CurrentUser`.
+- Dados: `DomainFixtures` cria ingressos em qualquer status e leva eventos a `PUBLISHED` e `CANCELLED` pelo caminho que os triggers aceitam.
+- Web: MockMvc (`MockMvcTester`) com Spring Security ativo e `BrowserSession` para os fluxos com login, sessão e CSRF reais.
+- Concorrência: transações explícitas (`TransactionTemplate`) em threads separadas, sem `@Transactional` no teste.
+- Todas as classes terminam em `Test` e rodam pelo Surefire no `./mvnw verify` dos gates.
 
 Testes da F02 (`src/test/java/br/com/catraca/events/…`):
 
 | Classe | Tipo | O que prova |
 | ------ | ---- | ----------- |
-| `PriceInputTest` | unitário | `100`, `100,00`, `100.00`, `99,9`; rejeita `0`, `0,00`, `-10`, `abc`, `1.000,00`, `10,001`; limite R$ 1.000.000,00; formatação `100,00` para edição |
-| `EventInputTest` | unitário | Cada mensagem da seção 8; uma mensagem por campo; fronteira de R01 com Clock fixo (agora → rejeita, +1 min → aceita); segundos opcionais; `2030-12-05T21:00` → `2030-12-06T00:00Z` |
+| `PriceInputTest` | unitário | `100`, `100,00`, `100.00`, `99,9`; rejeita `0`, `0,00`, `-10`, `abc`, `1.000,00`, `10,001`; limite R$ 1.000.000,00 (aceita) e R$ 1.000.000,01 (rejeita); formatação `100,00` e `12345,67` para edição |
+| `EventInputTest` | unitário | Cada mensagem da seção 8; uma mensagem por campo; limites de D4 (120/121 caracteres, lotação 1.000.000/1.000.001); fronteira de R01 com `AdjustableClock` (agora → rejeita, +1 min → aceita); segundos opcionais; `2030-12-05T21:00` → `2030-12-06T00:00Z` |
 | `SeatServiceIntegrationTest` | integração | Cada status de ingresso (só `PENDING` e `CONFIRMED` contam); disponíveis = lotação − ocupadas; cancelado → 0; sem ingressos → lotação; versão em lote |
-| `EventCatalogIntegrationTest` | integração | Rascunho fora; publicado dentro; cancelado fora; ordem por `startsAt`; `findOnSale` vazio para rascunho, cancelado e inexistente; `findOnSaleForUpdate` sem transação → `IllegalTransactionStateException` |
+| `EventCatalogIntegrationTest` | integração | Rascunho fora; publicado dentro; cancelado fora; publicado com data já passada continua dentro (D2); ordem por `startsAt`; `findOnSale` vazio para rascunho, cancelado e inexistente; `findOnSaleForUpdate` sem transação → `IllegalTransactionStateException` |
 | `OrganizerEventsIntegrationTest` | integração | Dono passa; outro organizador e inexistente → `OrganizerEventNotFoundException`; `requireOwnedForUpdate` exige transação |
-| `EventServiceIntegrationTest` | integração | Cria `DRAFT` com `publishedAt` nulo; R01 em create e update (também em evento publicado); R03 abaixo/igual/acima; preço muda e `Ticket.priceCents` fica intacto; publish (`publishedAt` = Clock, segunda vez sem efeito); update/publish em `CANCELLED` → exceção e nada muda; ordem 404 → 409 → 422 |
+| `EventServiceIntegrationTest` | integração | Cria `DRAFT` com `publishedAt` nulo e id `evt_` + 8 `[a-z0-9]`; R01 em create e update (também em evento publicado); evento cuja data já passou (relógio adiantado) não aceita edição nem mantendo a data (D1); todos os campos editáveis em `DRAFT` e `PUBLISHED`, passando pelos triggers do banco (D3); R03 abaixo/igual/acima; preço muda e `Ticket.priceCents` fica intacto; publish (`publishedAt` = relógio, segunda vez sem efeito, data passada aceita por D2); update/publish em `CANCELLED` → exceção e nada muda; ordem 404 → 409 → 422 |
 | `CapacityLockConcurrencyTest` | concorrência | (a) Uma "compra" simulada segura o lock e insere um ingresso; a edição para lotação = ocupadas antigas fica bloqueada (verificado em `pg_stat_activity`, sem sleep fixo) e, depois do commit, é rejeitada com o N novo. (b) A edição segura o lock; a "compra" fica bloqueada e enxerga a lotação nova. (c) 20 rodadas intercaladas de edições e compras: ocupadas ≤ lotação em todas |
 | `ManagementSectionsTest` | unitário | Ordenação por `order` e `key`; key duplicada → `IllegalStateException`; key fora de `[a-z0-9-]+` → `IllegalStateException`; `appliesTo` falso omite a seção |
 | `ManagementSectionIntegrationTest` | integração | Duas seções só de teste (`src/test`, ordens 200 e 100) aparecem na página em ordem, dentro de `secao-{key}`, recebem evento e organizador, leem flash attribute e atributo posto por quem chama `ManagementPage.render` |
-| `EventErrorAdviceIntegrationTest` | integração | Controller só de teste que lança as exceções: `404` sem dados e `409` com a mensagem exata |
-| `EventPagesIntegrationTest` | integração web | Todas as rotas da seção 7: `302` + `Location`, `422` + mensagens e valores preservados, ids da página de gestão, links e formulário de publicar por status, edição pré-preenchida, `404` sem dados para B, `409` em cancelado, lista só própria, CX-01 (participante `403`, visitante para o login, POST sem CSRF `403`) |
+| `EventErrorAdviceIntegrationTest` | integração | Controller só de teste que lança as exceções: `404` sem dados e `409` com a mensagem exata; as duas páginas renderizam o layout com o organizador logado |
+| `EventPagesIntegrationTest` | integração web | Todas as rotas da seção 7: `302` + `Location`, `422` + mensagens e valores preservados, ids da página de gestão (inclusive `evento-vagas-*`), links e formulário de publicar por status, edição pré-preenchida, `404` sem dados para B, `409` em cancelado, lista só própria com todos os status, rótulos e ordem por data, texto de lista vazia, CX-01 (participante `403` com "Acesso negado", visitante `302` para `/entrar`, POST sem CSRF `403`) |
 
 Critério → testes:
 
@@ -555,31 +609,23 @@ Critério → testes:
 
 ## 11. Riscos e pontos de integração
 
-1. **Alinhamento com a spec da F01, escrita em paralelo.** A F02 assume os itens abaixo. Se a F01 decidir diferente, ajuste esta spec e o contrato antes de implementar:
-   - tipo do id de usuário (`Long`) e como `CurrentUser` chega ao controller (`@AuthenticationPrincipal`);
-   - API da entidade `Event`: construtor/fábrica e setters ou métodos de domínio, e quem gera o id (`shared.Ids`);
-   - `findByIdForUpdate` devolvendo `Optional<Event>`;
-   - nomes físicos (`events`, `tickets`, snake_case), enums como texto, `starts_at` `timestamptz`, colunas obrigatórias de `tickets` (o contrato insere ingressos direto no banco);
-   - tamanho das colunas `name`/`venue` ≥ 120;
-   - `shared.Money` com espaço comum (o `NumberFormat` pt-BR usa espaço não separável);
-   - `server.servlet.session.tracking-modes=cookie` (sem `;jsessionid` nas URLs);
-   - visitante → `302` para o login e participante → `403` em `/organizador/**`;
-   - interface do `scripts/login.sh` (`<email> <senha> <cookie-jar>`);
-   - saída do `gates.sh` com as linhas por classe do Surefire;
-   - convenção de nomes de testes e o mecanismo de autenticação em testes.
+1. **Integração com a F01.** Já alinhados e refletidos nas seções 3, 4, 6, 7 e 10: id de usuário `Long`; `CurrentUser` como principal (`@AuthenticationPrincipal`) e nas views pelo advice; id de evento por `shared.Ids`; entidades sem associações JPA; `ddl-auto=validate` e `open-in-view=false`; `findByIdForUpdate` → `Optional<Event>`; nomes físicos e tipos do banco; triggers de guarda; `shared.Money` com espaço comum; sessão só por cookie; `302` para `/entrar` e `403` "Acesso negado"; navegação por `/organizador`; scripts `login.sh`, `csrf.sh` e `post.sh`; saída do `gates.sh`; pacote `testsupport`. Detalhes que a F02 segue pela spec da F01, sem mudar o desenho desta spec, conferidos antes da E1 (plano):
+   - forma de construir e alterar `Event` (construtor ou fábrica, setters ou métodos de domínio) e o nome exato dos acessores de `CurrentUser` (os exemplos desta spec usam `user.id()`);
+   - colunas `events.name` e `events.venue` com pelo menos 120 caracteres (D4);
+   - nome do atributo do `CurrentUser` no model, que o `EventErrorAdvice` repõe nas páginas de erro (seção 3, F02.P5);
+   - serviço do PostgreSQL no compose chamado `db`, com `POSTGRES_USER` (e `POSTGRES_DB`, se diferente) no ambiente do container: o contrato roda `psql` nele;
+   - os triggers aceitam UPDATE de evento que mantém o status (edição em `DRAFT` e `PUBLISHED`). Se não aceitarem, o `EventServiceIntegrationTest` falha já na E4 e o ajuste é na F01, não na F02.
 2. **Fragmento com expressão dinâmica** (`~{${s.template} :: ${s.fragment}}`): validado logo na etapa E6 pelo `ManagementSectionIntegrationTest`. Se o modo restrito do Thymeleaf 3.1 bloquear, a alternativa é pré-processamento (`~{__${s.template}__ :: __${s.fragment}__}`), já que os valores vêm de beans.
 3. **W4 paralela:** a key única é validada na subida e as ordens estão reservadas (seção 3). Cada feature cria só arquivos no próprio pacote e em `templates/<pacote>/`. Um conflito de key derruba os gates da segunda PR, não a `main`.
 4. **Seção com defeito derruba a página.** É escolha consciente (falha cedo); cada feature testa a própria seção.
 5. **Lock e cache do Hibernate** (seção 9): F03 e F07 precisam seguir a regra da primeira carga com lock.
 6. **N+1 nas listagens:** a vitrine e a API devem usar `SeatService.availableSeats(Collection<Event>)`.
-7. **Advice global:** captura só as duas exceções da F02. A F04 não as lança.
-8. **Eventos com data passada continuam à venda** se publicados (o PRD não filtra): ver questão 2.
+7. **Advice global:** captura só as duas exceções da F02. A F04 não as lança. Views de `@ExceptionHandler` não recebem os `@ModelAttribute` do advice da F01; por isso o `EventErrorAdvice` repõe o `CurrentUser` no model (seção 3, F02.P5).
+8. **Eventos com data passada continuam à venda** se publicados (D2). F03 e F04 herdam esse comportamento do `EventCatalog`, e os contratos delas não devem supor filtro por data. Filtrar eventos passados fica registrado como evolução.
+9. **Evento cuja data já passou fica congelado para edição** (D1): nem preço nem lotação mudam mais. O cancelamento da F07 não passa pelo `EventService.update` e continua possível.
+10. **`open-in-view=false`:** a página de gestão monta `ManagedEventView` e os dados das seções dentro da transação de `ManagementPage.render`. Uma seção que deixe uma consulta para a hora da renderização falha nos testes da própria feature.
+11. **"Vagas disponíveis" aparece duas vezes** na página de gestão quando o painel da F06 entrar (resumo da F02 e painel), com o mesmo valor, porque ambos usam o `SeatService` (D5). Os ids são distintos.
 
 ## 12. Questões em aberto
 
-1. **Edição de evento cuja data de início já passou.** O formulário sempre reenvia a data, e R01 exige data futura ao editar. Na leitura literal, um evento que já aconteceu não pode mais ter nenhum campo editado (nem preço, nem lotação). *Proposta:* aplicar R01 literalmente: toda edição valida `startsAt` contra o Clock, mesmo sem mudança de data, com a mensagem `A data de início precisa estar no futuro.`
-2. **Publicação e catálogo de eventos com data passada.** R01 só fala de criar e editar, e R02 define o catálogo como "publicado e não cancelado". *Proposta:* seguir o PRD literalmente, sem validar data ao publicar e sem filtrar eventos passados do catálogo (vitrine e API). Fica registrado como evolução.
-3. **Campos editáveis depois de publicado.** R03 deixa claro que lotação e preço mudam com o evento à venda; o PRD não restringe nome, data e local. *Proposta:* todos os campos editáveis em `DRAFT` e `PUBLISHED`; só `CANCELLED` bloqueia.
-4. **Limites e formatos de entrada** (o PRD só fixa mínimos). *Proposta:* nome e local com até 120 caracteres; lotação até 1.000.000; preço até R$ 1.000.000,00, com no máximo 2 casas decimais e sem separador de milhar (`1.000,00` é rejeitado com a mensagem de formato). Mensagens na seção 8.
-5. **Vagas no resumo da página de gestão.** A F02 mostra "Vagas ocupadas" e "Vagas disponíveis" no resumo, o que torna CA-F02-06 verificável na W2. Quando o painel da F06 entrar, "Vagas disponíveis" aparece duas vezes na página, com o mesmo valor, porque ambos usam o `SeatService`. *Proposta:* manter no resumo, com ids próprios (`evento-vagas-*`), sem colidir com o painel.
-6. **Rótulos e lista "Meus eventos".** *Proposta:* rótulos `rascunho`, `publicado` e `cancelado` (minúsculos, como os de ingresso no PRD 3); a lista mostra eventos de todos os status, por data de início crescente, com o texto `Você ainda não tem eventos.` quando vazia.
+Nenhuma.
