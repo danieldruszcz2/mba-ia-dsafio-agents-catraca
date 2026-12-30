@@ -1,0 +1,27 @@
+# Notas locais (não versionar)
+desafio.md
+passo-a-passo.md
+
+# Build Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Ambiente
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Claude Code (configuração local)
+.claude/settings.local.json
+
+# Sistema operacional / editores
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/

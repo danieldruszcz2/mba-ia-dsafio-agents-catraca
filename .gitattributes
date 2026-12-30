@@ -1,0 +1,12 @@
+# Tudo com LF: o produto roda em Linux (containers e máquina do avaliador)
+* text=auto eol=lf
+
+# Scripts do Windows precisam de CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binários
+*.jar binary
+*.png binary
+*.jpg binary
+*.ico binary
