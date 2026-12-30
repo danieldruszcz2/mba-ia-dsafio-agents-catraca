@@ -51,7 +51,7 @@ MVP de venda de ingressos para eventos pequenos: vitrine pública, compra com ga
 | ------------------- | ------------------------------------------------------------------------------------------------------ |
 | IDs                 | Usuário: `Long` (identity). Evento e ingresso: `String` com prefixo (`evt_`, `tkt_` + 8 caracteres), gerados na aplicação por `shared.Ids` |
 | Banco               | Tabelas e colunas em snake_case (`users`, `events`, `tickets`, `payment_jobs`); enums gravados como texto; datas em `timestamptz` |
-| Lock do evento      | `EventRepository.findByIdForUpdate(id)` retorna `Optional<Event>`; na transação, deve ser a **primeira** carga do evento (cache do Hibernate) |
+| Lock do evento      | `EventRepository.findByIdForUpdate(id)` retorna `Optional<Event>`; na transação, deve ser a **primeira** carga do evento (cache do Hibernate). Obrigatório em compra, edição, publicação e cancelamento |
 | Dinheiro            | Centavos (`int`/`long`) no domínio; `shared.Money` formata `R$ 1.234,56` com **espaço comum** (não o espaço não separável do pt-BR) |
 | Fuso                | `America/Sao_Paulo`; `startsAt` sai na API em ISO-8601 com offset                                       |
 | Sessão              | Só por cookie (sem `;jsessionid` na URL)                                                               |

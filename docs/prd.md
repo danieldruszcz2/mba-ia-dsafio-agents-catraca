@@ -192,6 +192,7 @@ Invariantes:
 - Vagas ocupadas = ingressos `PENDING` + `CONFIRMED` do evento (R05).
 - Status de ingresso muda de `PENDING` para outro valor **uma única vez**; atualizações do gateway só se aplicam a ingresso ainda `PENDING` (R08, R11).
 - `Ticket.priceCents` nunca muda depois da compra (R03, R12).
+- Toda operação que cria ingresso, altera lotação ou preço ou muda o status do evento (compra, edição, publicação, cancelamento) trava o evento com `EventRepository.findByIdForUpdate` antes de decidir (R03, R07, R11).
 
 ---
 
@@ -253,7 +254,7 @@ Vitrine pública, compra pelo participante, gateway simulado e Meus ingressos.
 | F03.P3   | Vitrine pública e página do evento com compra ou **Ingressos esgotados**                                                      | `GET /`, `GET /eventos/{id}`, `POST /eventos/{id}/comprar`                  |
 | F03.P4   | Meus ingressos (R09)                                                                                                          | `GET /meus-ingressos`                                                       |
 
-**Consome:** F01.P2, F01.P3, F01.P6, F02.P2, F02.P3; infraestrutura F01.P1 e F01.P4.
+**Consome:** F01.P2, F01.P3, F01.P5, F01.P6, F02.P2, F02.P3, F02.P1 (edição de lotação e preço, verificada no CX-04); infraestrutura F01.P1 e F01.P4.
 
 ### 8.5 F04: API de parceiros
 
