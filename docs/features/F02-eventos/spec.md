@@ -109,6 +109,8 @@ public class EventValidationException extends RuntimeException {
 }
 
 public class EventCancelledException extends RuntimeException {
+    /** Público: a F07 lança a mesma exceção ao tentar cancelar um evento já cancelado (mesmo 409 e mesma view). */
+    public EventCancelledException(String eventId);
     public String eventId();
 }
 ```
