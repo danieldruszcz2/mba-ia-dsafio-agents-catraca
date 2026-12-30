@@ -44,6 +44,19 @@ MVP de venda de ingressos para eventos pequenos: vitrine pública, compra com ga
 11. **Testes:** todo critério da feature tem teste automatizado; testes de integração usam PostgreSQL real (perfil de gates do compose), nunca banco em memória.
 12. **Scripts:** bash, fim de linha LF, com bit de execução commitado (`git add --chmod=+x`). Devem rodar em Linux e macOS.
 
+## Convenções técnicas
+
+| Tema                | Convenção                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| IDs                 | Usuário: `Long` (identity). Evento e ingresso: `String` com prefixo (`evt_`, `tkt_` + 8 caracteres), gerados na aplicação por `shared.Ids` |
+| Banco               | Tabelas e colunas em snake_case (`users`, `events`, `tickets`, `payment_jobs`); enums gravados como texto; datas em `timestamptz` |
+| Lock do evento      | `EventRepository.findByIdForUpdate(id)` retorna `Optional<Event>`; na transação, deve ser a **primeira** carga do evento (cache do Hibernate) |
+| Dinheiro            | Centavos (`int`/`long`) no domínio; `shared.Money` formata `R$ 1.234,56` com **espaço comum** (não o espaço não separável do pt-BR) |
+| Fuso                | `America/Sao_Paulo`; `startsAt` sai na API em ISO-8601 com offset                                       |
+| Sessão              | Só por cookie (sem `;jsessionid` na URL)                                                               |
+| Acesso negado       | Visitante em rota protegida → `302` para `/entrar`; usuário logado sem o papel → `403`                 |
+| Testes              | Classes `*Test`, rodadas pelo Surefire no `./mvnw verify`                                              |
+
 ## Mapa dos artefatos
 
 | Artefato                | Caminho                                                       |

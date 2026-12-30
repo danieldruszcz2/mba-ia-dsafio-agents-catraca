@@ -2,7 +2,7 @@
 
 | Campo   | Valor                                   |
 | ------- | --------------------------------------- |
-| Versão  | 1.0                                     |
+| Versão  | 1.1                                     |
 | Data    | 2026-12-30                              |
 | Status  | Aprovado para especificação             |
 | Escopo  | MVP completo, entregue em 7 features e 5 waves |
@@ -121,7 +121,7 @@ O pagamento passa por um gateway externo. No **modo padrão** do produto, o gate
 Este contrato é fixo: nomes de campos, status HTTP e códigos de erro não podem mudar.
 
 - Toda rota exige o cabeçalho `X-Api-Key` com a chave de parceiro documentada no README. Sem ele, ou com chave inválida: `401` com `{"error":"unauthorized"}`.
-- Os IDs são strings (formato adotado: `evt_xxxxxxxx` e `tkt_xxxxxxxx`).
+- Os IDs são strings. Formato adotado: `evt_` e `tkt_` seguidos de 8 caracteres (os IDs dos exemplos abaixo são ilustrativos).
 - Compras pela API **não** ficam vinculadas a contas de participante, mas valem para lotação, painel, check-in e cancelamento exatamente como as da vitrine.
 
 ### 6.1 Listar eventos à venda
@@ -211,6 +211,8 @@ Invariantes:
 
 Pacote base Java: `br.com.catraca`. Cada feature tem o próprio subpacote (`shared`, `identity`, `domain`, `events`, `sales`, `partner`, `checkin`, `dashboard`, `cancellation`). Os nomes de interface abaixo são a **referência de handoff**: a spec da feature provedora detalha as assinaturas, e a consumidora usa esses nomes.
 
+**Infraestrutura transversal:** todas as features rodam e são verificadas com o harness (F01.P1, inclusive `scripts/login.sh`) e com as contas da seed (F01.P4). Esse uso é declarado no "Consome" de cada feature, mas não gera aresta de produto no grafo: as arestas da seção 9 são as dependências de comportamento, cada uma com critério cross-feature.
+
 ### 8.2 F01: Fundação e identidade
 
 Ambiente, esquema de dados, autenticação e seed. Tudo que as outras features pressupõem.
@@ -238,7 +240,7 @@ Ambiente, esquema de dados, autenticação e seed. Tudo que as outras features p
 | F02.P4   | Página de gestão com URL própria (R04) e ponto de extensão para seções de outras features                                     | `GET /organizador/eventos/{id}`, interface `events.web.ManagementSection`   |
 | F02.P5   | Guarda de propriedade (R13): evento de outro organizador responde 404 sem nenhum dado                                         | `events.OrganizerEvents.requireOwned(organizerId, eventId)`                 |
 
-**Consome:** F01.P2, F01.P3, F01.P5, F01.P6.
+**Consome:** F01.P2, F01.P3, F01.P5, F01.P6; infraestrutura F01.P1 e F01.P4.
 
 ### 8.4 F03: Vitrine e compra
 
@@ -251,7 +253,7 @@ Vitrine pública, compra pelo participante, gateway simulado e Meus ingressos.
 | F03.P3   | Vitrine pública e página do evento com compra ou **Ingressos esgotados**                                                      | `GET /`, `GET /eventos/{id}`, `POST /eventos/{id}/comprar`                  |
 | F03.P4   | Meus ingressos (R09)                                                                                                          | `GET /meus-ingressos`                                                       |
 
-**Consome:** F01.P2, F01.P3, F01.P6, F02.P2, F02.P3.
+**Consome:** F01.P2, F01.P3, F01.P6, F02.P2, F02.P3; infraestrutura F01.P1 e F01.P4.
 
 ### 8.5 F04: API de parceiros
 
@@ -260,7 +262,7 @@ Vitrine pública, compra pelo participante, gateway simulado e Meus ingressos.
 | F04.P1   | As três rotas do contrato fixo (seção 6), com a ordem de erros 401 → 422 → 404 → 409                                          | `/api/partner/**`                                                           |
 | F04.P2   | Autenticação por chave, com filtro de segurança próprio (sem CSRF e sem redirecionar para login)                              | `partner.PartnerApiKeyFilter`, `SecurityFilterChain` da API                 |
 
-**Consome:** F02.P2, F02.P3, F03.P1.
+**Consome:** F02.P2, F02.P3, F03.P1; infraestrutura F01.P1 e F01.P4.
 
 ### 8.6 F05: Check-in
 
@@ -268,7 +270,7 @@ Vitrine pública, compra pelo participante, gateway simulado e Meus ingressos.
 | -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | F05.P1   | Check-in por código na página de gestão, com as mensagens de R10 na ordem exata; marca `checkedInAt`                          | `checkin.CheckinService.checkin(organizerId, eventId, code)`, seção `ManagementSection` de check-in, `POST /organizador/eventos/{id}/checkin` |
 
-**Consome:** F02.P4, F02.P5, F03.P1 (ingressos e ciclo de status).
+**Consome:** F02.P4, F02.P5, F03.P1 (ingressos e ciclo de status); infraestrutura F01.P1 e F01.P4.
 
 ### 8.7 F06: Painel
 
@@ -276,7 +278,7 @@ Vitrine pública, compra pelo participante, gateway simulado e Meus ingressos.
 | -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | F06.P1   | Os seis números de R12 na página de gestão, somando vitrine e API                                                             | `dashboard.DashboardService.summary(eventId)`, seção `ManagementSection` de painel |
 
-**Consome:** F02.P3, F02.P4, F02.P5, F03.P1 (ingressos com preço vigente).
+**Consome:** F02.P3, F02.P4, F02.P5, F03.P1 (ingressos com preço vigente); infraestrutura F01.P1 e F01.P4.
 
 ### 8.8 F07: Cancelamento
 
@@ -284,7 +286,7 @@ Vitrine pública, compra pelo participante, gateway simulado e Meus ingressos.
 | -------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | F07.P1   | Cancelamento irreversível de evento publicado, numa transação: evento → cancelado, confirmados → estornados, pendentes → cancelados | `cancellation.CancellationService.cancel(organizerId, eventId)`, seção `ManagementSection` de cancelamento, `POST /organizador/eventos/{id}/cancelar` |
 
-**Consome:** F02.P1, F02.P4, F02.P5, F03.P1, F03.P2, F04.P1, F05.P1, F06.P1.
+**Consome:** F02.P1, F02.P4, F02.P5, F03.P1, F03.P2, F04.P1, F05.P1, F06.P1; infraestrutura F01.P1 e F01.P4.
 
 ---
 
@@ -352,7 +354,7 @@ Na W4, cada feature fica na sua branch e worktree, implementadas ao mesmo tempo 
 - **CA-F01-05.** O produto sobe no modo padrão sem nenhuma chave de pagamento configurada.
 - **CA-F01-06.** O visitante cria uma conta de participante com nome, e-mail e senha, entra e sai. E-mail já cadastrado é rejeitado.
 - **CA-F01-07.** A seed cria o organizador A, o organizador B e o participante, e pode rodar de novo sem erro.
-- **CA-F01-08.** Visitante e participante não acessam a área de organizador (R13).
+- **CA-F01-08.** Visitante e participante não acessam a área de organizador: o visitante é levado ao login e o participante recebe `403` (R13).
 - **CA-F01-09.** O `AGENTS.md` da raiz tem os comandos de subir, derrubar e gates, as regras do projeto e o mapa dos artefatos; o `CLAUDE.md` aponta para ele.
 
 ### F02: Gestão de eventos
@@ -466,7 +468,7 @@ Cada aresta do grafo tem pelo menos um critério. O critério entra no contrato 
 
 | ID    | Requisito                                                                                                                         |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
-| RA-01 | A máquina de quem avalia tem só Linux ou macOS, Docker, Git e Node.js LTS. Todo runtime além do Node roda em container: o produto é Java e roda inteiro no Docker. |
+| RA-01 | A máquina de quem avalia tem só Linux ou macOS, Docker, Git e Node.js LTS. O produto é Java e roda inteiro em container; os comandos e contratos usam só bash, curl e Docker (o Node não é usado). |
 | RA-02 | Um comando sobe tudo a partir de um clone limpo, com a seed carregada, sem nenhum outro passo.                                    |
 | RA-03 | Um comando derruba tudo que a subida iniciou.                                                                                     |
 | RA-04 | Um comando roda os gates (testes automatizados incluídos), em container, e passa na main.                                         |
