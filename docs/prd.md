@@ -468,7 +468,7 @@ Cada aresta do grafo tem pelo menos um critério. O critério entra no contrato 
 
 | ID    | Requisito                                                                                                                         |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
-| RA-01 | A máquina de quem avalia tem só Linux ou macOS, Docker, Git e Node.js LTS. O produto é Java e roda inteiro em container; os comandos e contratos usam só bash, curl e Docker (o Node não é usado). |
+| RA-01 | A máquina de quem avalia tem só Linux ou macOS, Docker, Git e Node.js LTS. O produto é Java e roda inteiro em container; os comandos e contratos usam só bash, curl e Docker, presentes em Linux e macOS (o Node não é usado). |
 | RA-02 | Um comando sobe tudo a partir de um clone limpo, com a seed carregada, sem nenhum outro passo.                                    |
 | RA-03 | Um comando derruba tudo que a subida iniciou.                                                                                     |
 | RA-04 | Um comando roda os gates (testes automatizados incluídos), em container, e passa na main.                                         |

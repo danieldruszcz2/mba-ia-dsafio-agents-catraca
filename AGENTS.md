@@ -22,7 +22,8 @@ MVP de venda de ingressos para eventos pequenos: vitrine pública, compra com ga
 | --------------- | ----------------------------- | --------------------------------------------------------------- |
 | Subir           | `./scripts/up.sh`             | Builda e sobe app + banco, roda migrations e seed, espera ficar saudável |
 | Derrubar        | `./scripts/down.sh`           | Encerra tudo que a subida iniciou                               |
-| Gates           | `./scripts/gates.sh`          | Testes automatizados em container (unitários, integração, concorrência, aceitação) |
+| Gates           | `./scripts/gates.sh`          | Testes automatizados em container (unitários, integração com PostgreSQL real, concorrência) |
+| Aceitação       | `./scripts/aceitacao.sh`      | Roda do host contra o ambiente no ar (bash + curl): critérios que exigem o produto subido, um script por feature em `scripts/aceitacao/F0X.sh` |
 | Logs            | `docker compose logs -f app`  |                                                                 |
 | Seed            | automática a cada subida      | Idempotente                                                     |
 
@@ -41,7 +42,7 @@ MVP de venda de ingressos para eventos pequenos: vitrine pública, compra com ga
 8. **Branches e commits:** `feat/F0X-nome`, commits pequenos e frequentes, merge na `main` por PR com merge commit (sem squash).
 9. **Isolamento entre features:** cada feature trabalha no próprio pacote (`br.com.catraca.<pacote>`, ver PRD 8.1). Seções da página de gestão entram pelo ponto de extensão `ManagementSection`; não edite arquivos de outra feature. Consultas novas ficam no pacote da própria feature.
 10. **Migrations:** o esquema completo é da F01. Se uma feature precisar de migration nova, use a faixa de versão dela (F02 → `V200`–`V299`, F03 → `V300`–`V399`, e assim por diante).
-11. **Testes:** todo critério da feature tem teste automatizado; testes de integração usam PostgreSQL real (perfil de gates do compose), nunca banco em memória.
+11. **Testes:** todo critério da feature tem teste automatizado, nos gates (container) ou, quando exige o produto no ar (harness, tempos reais do gateway), num script de aceitação em `scripts/aceitacao/`. Testes de integração usam PostgreSQL real (perfil de gates do compose), nunca banco em memória. A F01 entrega o pacote de apoio `testsupport`, usado pelas demais sem editá-lo.
 12. **Scripts:** bash, fim de linha LF, com bit de execução commitado (`git add --chmod=+x`). Devem rodar em Linux e macOS.
 
 ## Convenções técnicas
