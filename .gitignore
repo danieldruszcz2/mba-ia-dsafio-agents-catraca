@@ -16,8 +16,9 @@ target/
 # Logs
 *.log
 
-# Claude Code (configuração local)
+# Claude Code (configuração local e worktrees de subagentes)
 .claude/settings.local.json
+.claude/worktrees/
 
 # Sistema operacional / editores
 .DS_Store
