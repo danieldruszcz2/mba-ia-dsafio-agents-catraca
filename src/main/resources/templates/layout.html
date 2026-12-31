@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, content)">
+<head>
+  <meta charset="UTF-8">
+  <title th:replace="${title}">Catraca</title>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header>
+  <nav id="nav">
+    <a id="nav-vitrine" th:href="@{/}">Vitrine</a>
+    <a id="nav-entrar" th:if="${currentUser == null}" th:href="@{/entrar}">Entrar</a>
+    <a id="nav-cadastrar" th:if="${currentUser == null}" th:href="@{/cadastro}">Cadastrar</a>
+    <a id="nav-meus-ingressos" th:if="${currentUser != null and currentUser.isParticipant()}" th:href="@{/meus-ingressos}">Meus ingressos</a>
+    <a id="nav-organizador" th:if="${currentUser != null and currentUser.isOrganizer()}" th:href="@{/organizador}">Área do organizador</a>
+    <form id="nav-sair" th:if="${currentUser != null}" method="post" th:action="@{/sair}">
+      <button type="submit">Sair</button>
+    </form>
+  </nav>
+</header>
+<main th:replace="${content}"></main>
+</body>
+</html>
