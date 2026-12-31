@@ -25,6 +25,8 @@ public abstract class IntegrationTestBase {
     @Autowired
     protected DatabaseCleaner databaseCleaner;
     @Autowired
+    protected TestUsers testUsers;
+    @Autowired
     protected DomainFixtures fixtures;
     @Autowired
     protected AdjustableClock clock;
@@ -34,5 +36,10 @@ public abstract class IntegrationTestBase {
     protected void resetSharedState() {
         databaseCleaner.clean();
         clock.reset();
+    }
+
+    /** Nova sessão de navegador (cookies e CSRF reais) sobre o mvc. */
+    protected BrowserSession newBrowser() {
+        return new BrowserSession(mvc);
     }
 }
