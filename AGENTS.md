@@ -16,8 +16,6 @@ MVP de venda de ingressos para eventos pequenos: vitrine pública, compra com ga
 
 ## Comandos
 
-> Criados pela F01. Até ela ser entregue, ainda não existem.
-
 | Ação            | Comando                       | Observação                                                      |
 | --------------- | ----------------------------- | --------------------------------------------------------------- |
 | Subir           | `./scripts/up.sh`             | Builda e sobe app + banco, roda migrations e seed, espera ficar saudável |
@@ -26,6 +24,10 @@ MVP de venda de ingressos para eventos pequenos: vitrine pública, compra com ga
 | Aceitação       | `./scripts/aceitacao.sh`      | Roda do host contra o ambiente no ar (bash + curl): critérios que exigem o produto subido, um script por feature em `scripts/aceitacao/F0X.sh` |
 | Logs            | `docker compose logs -f app`  |                                                                 |
 | Seed            | automática a cada subida      | Idempotente                                                     |
+| Login           | `./scripts/login.sh <email> <senha> <cookiejar>` | Recria o cookie jar com a sessão autenticada; imprime `login ok: <email> -> <Location>` |
+| Token CSRF      | `./scripts/csrf.sh <cookiejar>` | Imprime o token CSRF da sessão (`GET /csrf`); funciona com jar de visitante |
+| POST com CSRF   | `./scripts/post.sh <cookiejar> <caminho> [campo=valor ...]` | Imprime `HTTP <código>`, `Location: <url>` (vazio sem redirect) e o corpo |
+| SQL             | `docker compose exec -T db psql -U catraca -d catraca -c "…"` | Banco do produto (serviço `db`); `-v ON_ERROR_STOP=1 -At` para saída sem cabeçalho |
 
 - Endereço do produto e da API: `http://localhost:8080` (porta via `APP_PORT`).
 - Credenciais da seed e chave de parceiro: seção **Credenciais** do [README](README.md).
