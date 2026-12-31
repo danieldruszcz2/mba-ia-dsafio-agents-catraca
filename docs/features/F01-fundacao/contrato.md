@@ -323,7 +323,7 @@ nav() { grep -o 'id="nav-[a-z-]*"' "$CORPO" | sort | tr '\n' ' '; echo; }
   sql "select name, venue, capacity, price_cents, status from events where id = '$E'"
   ```
 - **Resultado esperado:**
-  - Tabelas: `events flyway_schema_history payment_jobs tickets users`. Flyway: `1 t`.
+  - Tabelas: `events flyway_schema_history payment_jobs tickets users`. Flyway: `1 true` (a concatenação converte o booleano `success` em texto como `true`).
   - Índices: `payment_jobs_pending_due_idx tickets_code_key tickets_event_status_idx`. A definição do índice parcial termina em `WHERE (processed_at IS NULL)`.
   - Os 5 INSERTs (um por status): `aceito`. Os triggers não impedem INSERT de ingressos de teste.
   - Código duplicado: `rejeitado: …` com `tickets_code_key`.
