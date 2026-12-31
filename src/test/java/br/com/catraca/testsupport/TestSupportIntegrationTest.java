@@ -7,9 +7,11 @@ import br.com.catraca.domain.Event;
 import br.com.catraca.domain.EventStatus;
 import br.com.catraca.domain.PaymentJob;
 import br.com.catraca.domain.PaymentOutcome;
+import br.com.catraca.domain.Role;
 import br.com.catraca.domain.Ticket;
 import br.com.catraca.domain.TicketChannel;
 import br.com.catraca.domain.TicketStatus;
+import br.com.catraca.identity.CurrentUser;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +24,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** O pacote de apoio a testes funciona como as outras features esperam. */
 class TestSupportIntegrationTest extends IntegrationTestBase {
@@ -30,6 +34,8 @@ class TestSupportIntegrationTest extends IntegrationTestBase {
     Clock injectedClock;
     @Autowired
     ApplicationContext context;
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     private long organizerId;
     private long participantId;
@@ -289,6 +295,97 @@ class TestSupportIntegrationTest extends IntegrationTestBase {
         assertThat(job.getOutcome()).isEqualTo(PaymentOutcome.DECLINE);
         assertThat(job.getDueAt()).isEqualTo(due);
         assertThat(job.isProcessed()).isFalse();
+    }
+
+    // ---------------------------------------------------------------- TestUsers
+
+    @Test
+    void contasDaSeedComNomesEmailsEPapeis() {
+        CurrentUser a = testUsers.organizerA();
+        CurrentUser b = testUsers.organizerB();
+        CurrentUser p = testUsers.participant();
+        assertThat(a.name()).isEqualTo("Organizador A");
+        assertThat(a.email()).isEqualTo("organizador.a@catraca.test");
+        assertThat(a.role()).isEqualTo(Role.ORGANIZER);
+        assertThat(b.name()).isEqualTo("Organizador B");
+        assertThat(b.email()).isEqualTo("organizador.b@catraca.test");
+        assertThat(b.role()).isEqualTo(Role.ORGANIZER);
+        assertThat(p.name()).isEqualTo("Participante");
+        assertThat(p.email()).isEqualTo("participante@catraca.test");
+        assertThat(p.role()).isEqualTo(Role.PARTICIPANT);
+        assertThat(testUsers.organizerA()).isEqualTo(a);
+        assertThat(jdbc.queryForObject("select count(*) from users where email like '%@catraca.test'", Integer.class))
+                .isEqualTo(3);
+        String hash = jdbc.queryForObject("select password_hash from users where id = ?", String.class, a.id());
+        assertThat(passwordEncoder.matches(TestUsers.PASSWORD, hash)).isTrue();
+    }
+
+    @Test
+    void contasNovasComEmailUnico() {
+        CurrentUser o1 = testUsers.newOrganizer();
+        CurrentUser o2 = testUsers.newOrganizer();
+        CurrentUser p1 = testUsers.newParticipant();
+        assertThat(o1.email()).matches("^organizador\\.\\d+@teste\\.catraca$").isNotEqualTo(o2.email());
+        assertThat(o1.role()).isEqualTo(Role.ORGANIZER);
+        assertThat(p1.email()).matches("^participante\\.\\d+@teste\\.catraca$");
+        assertThat(p1.role()).isEqualTo(Role.PARTICIPANT);
+        assertThat(o1.id()).isNotEqualTo(o2.id());
+    }
+
+    @Test
+    void createNormalizaOEmailECodificaASenha() {
+        CurrentUser user = testUsers.create("  Bia  ", "  Bia.Teste@Exemplo.COM ", "segredo1", Role.PARTICIPANT);
+        assertThat(user.name()).isEqualTo("Bia");
+        assertThat(user.email()).isEqualTo("bia.teste@exemplo.com");
+        String hash = jdbc.queryForObject("select password_hash from users where id = ?", String.class, user.id());
+        assertThat(hash).startsWith("$2a$10$");
+        assertThat(passwordEncoder.matches("segredo1", hash)).isTrue();
+    }
+
+    @Test
+    void asAutenticaOMockMvcComOCurrentUser() {
+        CurrentUser organizer = testUsers.organizerA();
+        assertThat(mvc.get().uri("/organizador").with(testUsers.as(organizer))).hasStatusOk().bodyText()
+                .contains("Olá, Organizador A");
+        assertThat(mvc.get().uri("/organizador").with(testUsers.as(testUsers.participant()))).hasStatus(403);
+        assertThat(mvc.get().uri("/organizador")).hasStatus(302);
+    }
+
+    // ---------------------------------------------------------------- BrowserSession
+
+    @Test
+    void navegadorFazLoginPostComCsrfELogout() {
+        BrowserSession browser = newBrowser();
+        assertThat(browser.session()).isNull();
+        String token = browser.csrfToken();
+        assertThat(token).isNotBlank();
+        assertThat(browser.session()).isNotNull();
+
+        MvcTestResult login = browser.loginAs(testUsers.organizerA());
+        assertThat(login).hasStatus(302);
+        assertThat(login.getResponse().getHeader("Location")).isEqualTo("/organizador");
+        assertThat(browser.get("/organizador")).hasStatusOk();
+
+        MvcTestResult logout = browser.logout();
+        assertThat(logout).hasStatus(302);
+        assertThat(logout.getResponse().getHeader("Location")).isEqualTo("/entrar?saiu");
+        assertThat(browser.get("/organizador")).hasStatus(302);
+    }
+
+    @Test
+    void navegadorSemCsrfRecebe403() {
+        BrowserSession browser = newBrowser();
+        browser.loginAs(testUsers.organizerA());
+        assertThat(browser.postWithoutCsrf("/sair")).hasStatus(403);
+        assertThat(browser.get("/organizador")).hasStatusOk();
+    }
+
+    @Test
+    void loginComSenhaErradaDevolveO302DeErro() {
+        testUsers.participant();
+        MvcTestResult result = newBrowser().login("participante@catraca.test", "errada");
+        assertThat(result).hasStatus(302);
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/entrar?erro");
     }
 
     // ---------------------------------------------------------------- apoio

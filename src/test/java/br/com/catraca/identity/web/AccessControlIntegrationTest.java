@@ -76,6 +76,10 @@ class AccessControlIntegrationTest extends IntegrationTestBase {
     @Test
     void vitrineEPaginaDoEventoSaoPublicasParaQualquerPapel() {
         List<CurrentUser> users = List.of(testUsers.participant(), testUsers.organizerA());
+        assertThat(mvc.get().uri("/")).as("/ visitante").hasStatusOk();
+        for (CurrentUser user : users) {
+            assertThat(mvc.get().uri("/").with(testUsers.as(user))).as("/ " + user.role()).hasStatusOk();
+        }
         assertNotRedirectedToLogin(mvc.get().uri("/").exchange(), "/ visitante");
         assertNotRedirectedToLogin(mvc.get().uri("/eventos/evt_inexistente").exchange(), "/eventos visitante");
         for (CurrentUser user : users) {

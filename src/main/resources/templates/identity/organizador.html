@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Organizador · Catraca</title>
+</head>
+<body>
+<main>
+  <h1>Área do organizador</h1>
+  <p id="saudacao" th:text="|Olá, ${currentUser.name()}|">Olá, Organizador A</p>
+  <a id="link-meus-eventos" th:href="@{/organizador/eventos}">Meus eventos</a>
+</main>
+</body>
+</html>
