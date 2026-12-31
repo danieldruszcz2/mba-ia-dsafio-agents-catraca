@@ -5,14 +5,24 @@ import static br.com.catraca.domain.PgErrors.message;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.catraca.testsupport.IntegrationTestBase;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Trigger events_guard: tabela de transições da spec (seção 6.2), célula a célula. */
 class EventGuardIntegrationTest extends IntegrationTestBase {
+
+    @Autowired
+    EventRepository events;
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private DbRows rows;
     private long organizerId;
@@ -94,6 +104,55 @@ class EventGuardIntegrationTest extends IntegrationTestBase {
         Throwable error = assertRejected(() -> jdbc.update("update events set " + assignment + " where id = ?", id),
                 "23514", "events_cancelled_frozen");
         assertThat(message(error)).isEqualTo("events_cancelled_frozen: " + id);
+    }
+
+    @Test
+    void pelaJpaARecusaViraDataIntegrityViolationNoFlush() {
+        String id = fixtures.publishedEvent(organizerId).getId();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Throwable error = assertRejected(() -> tx.executeWithoutResult(s -> {
+            Event stale = events.findById(id).orElseThrow();
+            cancelElsewhere(id);
+            stale.edit("Editado depois do cancelamento", stale.getStartsAt(), stale.getVenue(), 3, 100);
+            events.saveAndFlush(stale);
+        }), "23514", "events_cancelled_frozen");
+        assertThat(error).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForObject("select name from events where id = ?", String.class, id))
+                .isEqualTo("Evento de teste");
+    }
+
+    @Test
+    void pelaJpaARecusaViraDataIntegrityViolationNoCommit() {
+        String id = fixtures.publishedEvent(organizerId).getId();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Throwable error = assertRejected(() -> tx.executeWithoutResult(s -> {
+            Event stale = events.findById(id).orElseThrow();
+            cancelElsewhere(id);
+            stale.edit("Editado depois do cancelamento", stale.getStartsAt(), stale.getVenue(), 3, 100);
+        }), "23514", "events_cancelled_frozen");
+        assertThat(error).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void pelaJpaPublicarEventoCanceladoPorOutraTransacaoViraDataIntegrityViolation() {
+        String id = fixtures.draftEvent(organizerId).getId();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Throwable error = assertRejected(() -> tx.executeWithoutResult(s -> {
+            Event stale = events.findById(id).orElseThrow();
+            CompletableFuture.runAsync(() -> jdbc.update(
+                    "update events set status = 'PUBLISHED', published_at = now() where id = ?", id)).join();
+            CompletableFuture.runAsync(() -> jdbc.update(
+                    "update events set status = 'CANCELLED', cancelled_at = now() where id = ?", id)).join();
+            stale.publish(java.time.Instant.now());
+            events.saveAndFlush(stale);
+        }), "23514", "events_cancelled_frozen");
+        assertThat(error).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /** Outra transação (outra conexão) cancela o evento depois da carga. */
+    private void cancelElsewhere(String id) {
+        CompletableFuture.runAsync(() -> jdbc.update(
+                "update events set status = 'CANCELLED', cancelled_at = now() where id = ?", id)).join();
     }
 
     private String status(String id) {

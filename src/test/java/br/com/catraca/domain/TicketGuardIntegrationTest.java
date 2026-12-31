@@ -6,14 +6,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.catraca.testsupport.IntegrationTestBase;
 import java.sql.Timestamp;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Trigger tickets_guard: tabela de transições da spec (seção 6.2), célula a célula, preço e check-in. */
 class TicketGuardIntegrationTest extends IntegrationTestBase {
+
+    @Autowired
+    TicketRepository tickets;
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     private DbRows rows;
     private String eventId;
@@ -153,6 +163,35 @@ class TicketGuardIntegrationTest extends IntegrationTestBase {
         assertThat(checkedInAt(id)).isNotNull();
         assertRejected(() -> jdbc.update("update tickets set checked_in_at = now() where id = ?", id),
                 "23514", "tickets_checkin_once");
+    }
+
+    @Test
+    void pelaJpaTransicaoProibidaViraDataIntegrityViolation() {
+        String id = fixtures.ticket(eventId, br.com.catraca.domain.TicketStatus.PENDING).getId();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Throwable error = assertRejected(() -> tx.executeWithoutResult(s -> {
+            Ticket stale = tickets.findById(id).orElseThrow();
+            // O gateway recusou em outra transação depois da carga.
+            CompletableFuture.runAsync(() -> jdbc.update("update tickets set status = 'DECLINED' where id = ?", id)).join();
+            stale.confirm();
+            tickets.saveAndFlush(stale);
+        }), "23514", "tickets_status_transition");
+        assertThat(error).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(message(error)).isEqualTo("tickets_status_transition: DECLINED -> CONFIRMED");
+        assertThat(status(id)).isEqualTo("DECLINED");
+    }
+
+    @Test
+    void pelaJpaSegundoCheckInViraDataIntegrityViolationNoCommit() {
+        String id = fixtures.ticket(eventId, br.com.catraca.domain.TicketStatus.CONFIRMED).getId();
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        Throwable error = assertRejected(() -> tx.executeWithoutResult(s -> {
+            Ticket stale = tickets.findById(id).orElseThrow();
+            CompletableFuture.runAsync(() -> jdbc.update("update tickets set checked_in_at = now() where id = ?", id))
+                    .join();
+            stale.checkIn(java.time.Instant.now());
+        }), "23514", "tickets_checkin_once");
+        assertThat(error).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private String status(String id) {

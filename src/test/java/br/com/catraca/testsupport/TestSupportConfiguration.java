@@ -1,9 +1,14 @@
 package br.com.catraca.testsupport;
 
+import br.com.catraca.domain.EventRepository;
+import br.com.catraca.domain.PaymentJobRepository;
+import br.com.catraca.domain.TicketRepository;
+import br.com.catraca.domain.UserRepository;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Beans de teste: AdjustableClock (@Primary, vence o Clock da aplicação), DatabaseCleaner,
@@ -21,5 +26,12 @@ public class TestSupportConfiguration {
     @Bean
     DatabaseCleaner databaseCleaner(JdbcTemplate jdbc) {
         return new DatabaseCleaner(jdbc);
+    }
+
+    @Bean
+    DomainFixtures domainFixtures(EventRepository events, TicketRepository tickets, PaymentJobRepository paymentJobs,
+                                  UserRepository users, PlatformTransactionManager transactionManager,
+                                  AdjustableClock clock) {
+        return new DomainFixtures(events, tickets, paymentJobs, users, transactionManager, clock);
     }
 }

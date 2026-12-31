@@ -25,6 +25,8 @@ public abstract class IntegrationTestBase {
     @Autowired
     protected DatabaseCleaner databaseCleaner;
     @Autowired
+    protected DomainFixtures fixtures;
+    @Autowired
     protected AdjustableClock clock;
 
     /** Antes de cada teste: databaseCleaner.clean() e clock.reset(). */
