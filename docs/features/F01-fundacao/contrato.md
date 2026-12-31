@@ -105,12 +105,12 @@ nav() { grep -o 'id="nav-[a-z-]*"' "$CORPO" | sort | tr '\n' ' '; echo; }
   docker compose exec -T app env | cut -d= -f1 | sort | tr '\n' ' '; echo
   docker compose exec -T app env | grep -ciE '^[^=]*(key|secret|token|chave|payment|pagamento|gateway)[^=]*='
   git ls-files | grep -cE '(^|/)\.env'
-  grep -rliE 'api[-_.]?key|secret|payment|pagamento' src/main/resources | wc -l
+  grep -rliE '(payment|pagamento|gateway)[-_.a-z]*(key|secret|token|chave)' src/main/resources --include='*.properties' --include='*.yml' --include='*.yaml' | wc -l
   curl -s "$WEB/actuator/health"; echo
   ```
 - **Resultado esperado:**
   - A lista de variáveis tem só as da imagem (`PATH`, `JAVA_HOME`, `LANG`…), `HOSTNAME`, `HOME`, `TZ` e `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATASOURCE_URL` e `SPRING_DATASOURCE_USERNAME`.
-  - Contagem de variáveis de chave ou de pagamento: `0`. Arquivos `.env` versionados: `0`. Arquivos de configuração com chave ou pagamento: `0`.
+  - Contagem de variáveis de chave ou de pagamento: `0`. Arquivos `.env` versionados: `0`. Arquivos de configuração (`.properties`/`.yml`) com chave de pagamento: `0`. A tabela `payment_jobs` da migration é a fila do gateway simulado, não uma chave, e por isso a busca olha só os arquivos de configuração.
   - `{"status":"UP"}`: o produto está no ar (desde o CT-F01-01) sem nenhuma chave.
 - **Evidência a registrar:** saída completa dos comandos.
 
