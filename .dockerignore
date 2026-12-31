@@ -1,0 +1,6 @@
+# Lista de permissão: só o necessário para o build entra no contexto.
+*
+!pom.xml
+!mvnw
+!.mvn
+!src
