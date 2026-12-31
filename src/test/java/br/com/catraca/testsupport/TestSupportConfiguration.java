@@ -4,6 +4,7 @@ import br.com.catraca.domain.EventRepository;
 import br.com.catraca.domain.PaymentJobRepository;
 import br.com.catraca.domain.TicketRepository;
 import br.com.catraca.domain.UserRepository;
+import br.com.catraca.identity.SeedRunner;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -30,8 +31,8 @@ public class TestSupportConfiguration {
     }
 
     @Bean
-    TestUsers testUsers(UserRepository users, PasswordEncoder passwordEncoder) {
-        return new TestUsers(users, passwordEncoder);
+    TestUsers testUsers(UserRepository users, PasswordEncoder passwordEncoder, SeedRunner seedRunner) {
+        return new TestUsers(users, passwordEncoder, seedRunner);
     }
 
     @Bean

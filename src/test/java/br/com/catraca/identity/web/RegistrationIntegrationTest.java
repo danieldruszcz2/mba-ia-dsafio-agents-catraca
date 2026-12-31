@@ -122,7 +122,7 @@ class RegistrationIntegrationTest extends IntegrationTestBase {
                 "E-mail já cadastrado");
         assertError("name=Outra", "email=organizador.a@catraca.test", "password=segredo", "erro-email",
                 "E-mail já cadastrado");
-        assertThat(count()).isEqualTo(2);
+        assertThat(count()).as("a conta criada e as 3 da seed").isEqualTo(4);
     }
 
     @Test

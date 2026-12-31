@@ -4,6 +4,7 @@ import br.com.catraca.domain.Role;
 import br.com.catraca.domain.User;
 import br.com.catraca.domain.UserRepository;
 import br.com.catraca.identity.CurrentUser;
+import br.com.catraca.identity.SeedRunner;
 import br.com.catraca.shared.Emails;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,25 +21,27 @@ public class TestUsers {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final SeedRunner seedRunner;
 
-    public TestUsers(UserRepository users, PasswordEncoder passwordEncoder) {
+    public TestUsers(UserRepository users, PasswordEncoder passwordEncoder, SeedRunner seedRunner) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.seedRunner = seedRunner;
     }
 
-    /** Conta da seed "Organizador A", criada se não existir. */
+    /** Conta da seed "Organizador A" (SeedRunner.seed(), idempotente). */
     public CurrentUser organizerA() {
-        return seedAccount("Organizador A", "organizador.a@catraca.test", Role.ORGANIZER);
+        return seedAccount("organizador.a@catraca.test");
     }
 
-    /** Conta da seed "Organizador B", criada se não existir. */
+    /** Conta da seed "Organizador B" (SeedRunner.seed(), idempotente). */
     public CurrentUser organizerB() {
-        return seedAccount("Organizador B", "organizador.b@catraca.test", Role.ORGANIZER);
+        return seedAccount("organizador.b@catraca.test");
     }
 
-    /** Conta da seed "Participante", criada se não existir. */
+    /** Conta da seed "Participante" (SeedRunner.seed(), idempotente). */
     public CurrentUser participant() {
-        return seedAccount("Participante", "participante@catraca.test", Role.PARTICIPANT);
+        return seedAccount("participante@catraca.test");
     }
 
     /** Organizador novo com e-mail único (organizador.N@teste.catraca). */
@@ -69,9 +72,10 @@ public class TestUsers {
         return SecurityMockMvcRequestPostProcessors.user(user);
     }
 
-    private CurrentUser seedAccount(String name, String email, Role role) {
+    private CurrentUser seedAccount(String email) {
+        seedRunner.seed();
         return users.findByEmail(email)
                 .map(CurrentUser::of)
-                .orElseGet(() -> create(name, email, PASSWORD, role));
+                .orElseThrow(() -> new IllegalStateException("Conta da seed ausente: " + email));
     }
 }
