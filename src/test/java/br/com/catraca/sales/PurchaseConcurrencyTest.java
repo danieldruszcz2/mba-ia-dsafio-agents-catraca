@@ -1,6 +1,7 @@
 package br.com.catraca.sales;
 
 import static br.com.catraca.sales.SalesTestData.APPROVE_FAST;
+import static br.com.catraca.sales.SalesTestData.DECLINE_FAST;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.catraca.domain.Event;
@@ -29,7 +30,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * R07 / CA-F03-07 contra o PostgreSQL real: 30 compras simultâneas num evento de lotação 5 resultam
  * em exatamente 5 aceitas e 25 esgotadas, e as vagas ocupadas nunca passam da lotação, nem durante a
- * rodada (amostrador em outra conexão).
+ * rodada (amostrador em outra conexão). Inclui recusas liberando vagas durante a disputa, com o
+ * worker do gateway rodando em paralelo.
  */
 class PurchaseConcurrencyTest extends IntegrationTestBase {
 
@@ -42,6 +44,8 @@ class PurchaseConcurrencyTest extends IntegrationTestBase {
     PurchaseService purchaseService;
     @Autowired
     SeatService seats;
+    @Autowired
+    PaymentWorker worker;
 
     private ExecutorService executor;
     private SalesTestData data;
@@ -104,7 +108,53 @@ class PurchaseConcurrencyTest extends IntegrationTestBase {
         assertThat(seats.occupiedSeats(event.getId())).isEqualTo(CAPACITY);
     }
 
+    @Test
+    void recusasComWorkerEmParaleloNuncaPassamDaLotacao() throws Exception {
+        for (int round = 1; round <= ROUNDS; round++) {
+            Event event = fixtures.publishedEvent(organizer.id(), CAPACITY, 5000);
+            AtomicBoolean running = new AtomicBoolean(true);
+            AtomicInteger applied = new AtomicInteger();
+            // "Gateway" respondendo durante a disputa: aplica qualquer job já gravado (instante futuro).
+            CompletableFuture<Void> gateway = CompletableFuture.runAsync(() -> {
+                while (running.get()) {
+                    applied.addAndGet(worker.processDueJobs(clock.instant().plus(Duration.ofMinutes(1))));
+                }
+            }, executor);
+            RoundResult result;
+            try {
+                result = runRound(event, i -> PurchaseCommand.storefront(event.getId(), participant.id(),
+                        participant.email(), i % 2 == 0 ? APPROVE_FAST : DECLINE_FAST));
+            } finally {
+                running.set(false);
+                gateway.get(ROUND_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+            }
+            applied.addAndGet(worker.processDueJobs(clock.instant().plus(Duration.ofMinutes(1))));
+
+            int confirmed = countByStatus(event, TicketStatus.CONFIRMED);
+            int declined = countByStatus(event, TicketStatus.DECLINED);
+            System.out.printf("PurchaseConcurrencyTest recusas rodada %d (%s): aceitas=%d esgotadas=%d "
+                            + "confirmadas=%d recusadas=%d máximo de ocupadas=%d (lotação %d)%n", round,
+                    event.getId(), result.accepted(), result.soldOut(), confirmed, declined, result.maxOccupied(),
+                    CAPACITY);
+            assertThat(result.other()).as("rodada %d: outros resultados", round).isEmpty();
+            assertThat(result.accepted() + result.soldOut()).isEqualTo(THREADS);
+            assertThat(result.accepted()).as("rodada %d: aceitas", round).isGreaterThanOrEqualTo(CAPACITY);
+            assertThat(result.maxOccupied()).as("rodada %d: máximo de ocupadas", round)
+                    .isLessThanOrEqualTo(CAPACITY);
+            assertThat(data.tickets(event.getId())).isEqualTo(result.accepted());
+            assertThat(applied.get()).as("rodada %d: respostas aplicadas", round).isEqualTo(result.accepted());
+            assertThat(countByStatus(event, TicketStatus.PENDING)).isZero();
+            assertThat(confirmed + declined).isEqualTo(result.accepted());
+            assertThat(confirmed).as("rodada %d: confirmadas", round).isLessThanOrEqualTo(CAPACITY);
+        }
+    }
+
     // ---------------------------------------------------------------- apoio
+
+    private int countByStatus(Event event, TicketStatus status) {
+        return jdbc.queryForObject("select count(*) from tickets where event_id = ? and status = ?", Integer.class,
+                event.getId(), status.name());
+    }
 
     private PurchaseCommand storefront(Event event) {
         return PurchaseCommand.storefront(event.getId(), participant.id(), participant.email(), APPROVE_FAST);
