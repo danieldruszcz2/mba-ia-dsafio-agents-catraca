@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Meus eventos · Catraca</title>
+</head>
+<body>
+<main>
+  <h1>Meus eventos</h1>
+  <p><a id="acao-novo-evento" th:href="@{/organizador/eventos/novo}">Novo evento</a></p>
+  <table id="lista-eventos" th:unless="${#lists.isEmpty(events)}">
+    <thead>
+      <tr><th>Nome</th><th>Início</th><th>Local</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr th:each="e : ${events}" th:attr="data-evento-id=${e.id}">
+        <td data-col="nome"><a th:href="@{/organizador/eventos/{id}(id=${e.id})}" th:text="${e.name}">Nome</a></td>
+        <td data-col="inicio" th:text="${e.startsAt}">05/12/2030 21:00</td>
+        <td data-col="local" th:text="${e.venue}">Local</td>
+        <td data-col="status" th:text="${e.status}">rascunho</td>
+      </tr>
+    </tbody>
+  </table>
+  <p id="lista-vazia" th:if="${#lists.isEmpty(events)}">Você ainda não tem eventos.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="${editing} ? 'Editar evento · Catraca' : 'Novo evento · Catraca'">Novo evento · Catraca</title>
+</head>
+<body>
+<main>
+  <h1 id="form-titulo" th:text="${editing} ? 'Editar evento' : 'Novo evento'">Novo evento</h1>
+  <!--/* th:value (e não th:field): os valores saem em UTF-8, como o th:text, sem entidades HTML4 */-->
+  <form id="form-evento" method="post" th:action="@{${formAction}}" th:object="${form}">
+    <label>Nome
+      <input type="text" id="name" name="name" th:value="*{name}" maxlength="120" required>
+    </label>
+    <p class="erro" id="erro-name" th:if="${#fields.hasErrors('name')}" th:errors="*{name}">mensagem</p>
+
+    <label>Data e hora de início
+      <input type="datetime-local" id="startsAt" name="startsAt" th:value="*{startsAt}" required>
+    </label>
+    <p class="erro" id="erro-startsAt" th:if="${#fields.hasErrors('startsAt')}" th:errors="*{startsAt}">mensagem</p>
+
+    <label>Local
+      <input type="text" id="venue" name="venue" th:value="*{venue}" maxlength="120" required>
+    </label>
+    <p class="erro" id="erro-venue" th:if="${#fields.hasErrors('venue')}" th:errors="*{venue}">mensagem</p>
+
+    <label>Lotação
+      <input type="number" id="capacity" name="capacity" th:value="*{capacity}" min="1" step="1" required>
+    </label>
+    <p class="erro" id="erro-capacity" th:if="${#fields.hasErrors('capacity')}" th:errors="*{capacity}">mensagem</p>
+
+    <label>Preço (R$)
+      <input type="text" id="price" name="price" th:value="*{price}" inputmode="decimal" placeholder="100,00" required>
+    </label>
+    <p class="erro" id="erro-price" th:if="${#fields.hasErrors('price')}" th:errors="*{price}">mensagem</p>
+
+    <button type="submit" th:text="${editing} ? 'Salvar' : 'Criar evento'">Criar evento</button>
+    <a id="acao-voltar" th:href="@{${cancelHref}}">Voltar</a>
+  </form>
+</main>
+</body>
+</html>
