@@ -20,6 +20,7 @@ Venda de ingressos para eventos pequenos: vitrine pública, compra com gateway d
 | ------------------------- | ----------------------------------------- |
 | Produto (`$WEB`)          | `http://localhost:8080`                   |
 | API de parceiros (`$API`) | `http://localhost:8080` (rotas em `/api/partner/...`) |
+| Área do organizador       | `http://localhost:8080/organizador`       |
 
 ## Credenciais
 

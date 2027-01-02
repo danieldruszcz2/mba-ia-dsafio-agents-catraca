@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Cadastro · Catraca</title>
+</head>
+<body>
+<main>
+  <h1>Criar conta</h1>
+  <form id="form-cadastro" method="post" th:action="@{/cadastro}">
+    <label>Nome <input type="text" name="name" th:value="${form.name}"></label>
+    <p class="erro" id="erro-name" th:if="${errors['name'] != null}" th:text="${errors['name']}">Informe o nome</p>
+    <label>E-mail <input type="email" name="email" th:value="${form.email}"></label>
+    <p class="erro" id="erro-email" th:if="${errors['email'] != null}" th:text="${errors['email']}">E-mail inválido</p>
+    <label>Senha <input type="password" name="password"></label>
+    <p class="erro" id="erro-password" th:if="${errors['password'] != null}" th:text="${errors['password']}">A senha deve ter entre 6 e 72 caracteres</p>
+    <button type="submit">Criar conta</button>
+  </form>
+  <a th:href="@{/entrar}">Já tenho conta</a>
+</main>
+</body>
+</html>

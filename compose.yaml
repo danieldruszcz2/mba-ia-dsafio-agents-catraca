@@ -1,0 +1,75 @@
+# Sem "name:": o nome do projeto Compose vem da pasta (isola clones e worktrees).
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: catraca
+      POSTGRES_USER: catraca
+      POSTGRES_PASSWORD: catraca
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catraca -d catraca"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      target: app
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/catraca
+      SPRING_DATASOURCE_USERNAME: catraca
+      SPRING_DATASOURCE_PASSWORD: catraca
+      TZ: America/Sao_Paulo
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+
+  db-test:
+    image: postgres:17-alpine
+    profiles: ["gates"]
+    environment:
+      POSTGRES_DB: catraca_test
+      POSTGRES_USER: catraca
+      POSTGRES_PASSWORD: catraca
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catraca -d catraca_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  gates:
+    profiles: ["gates"]
+    build:
+      context: .
+      target: gates
+    depends_on:
+      db-test:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db-test:5432/catraca_test
+      SPRING_DATASOURCE_USERNAME: catraca
+      SPRING_DATASOURCE_PASSWORD: catraca
+      GATEWAY_DELAY_SCALE: "0.01"
+      TZ: America/Sao_Paulo
+      LOGGING_LEVEL_ROOT: WARN
+      LOGGING_LEVEL_BR_COM_CATRACA: INFO
+    volumes:
+      - maven-cache:/root/.m2
+
+volumes:
+  db-data:
+  maven-cache:

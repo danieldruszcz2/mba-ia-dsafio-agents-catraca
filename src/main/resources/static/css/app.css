@@ -1,0 +1,9 @@
+/* CSS mínimo: qualidade visual está fora do escopo do MVP (PRD 15). */
+body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 0 1rem 2rem; }
+header { border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
+#nav { display: flex; gap: 1rem; align-items: center; padding: 0.75rem 0; }
+#nav form { margin: 0; }
+.erro { color: #b00020; }
+label { display: block; margin: 0.5rem 0; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #ddd; padding: 0.25rem 0.5rem; text-align: left; }
