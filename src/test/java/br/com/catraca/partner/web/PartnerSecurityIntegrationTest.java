@@ -3,8 +3,12 @@ package br.com.catraca.partner.web;
 import static br.com.catraca.partner.web.PartnerApiTestSupport.HEADER;
 import static br.com.catraca.partner.web.PartnerApiTestSupport.KEY;
 import static br.com.catraca.partner.web.PartnerApiTestSupport.assertError;
+import static br.com.catraca.partner.web.PartnerApiTestSupport.assertJson;
+import static br.com.catraca.partner.web.PartnerApiTestSupport.assertStateless;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.catraca.domain.Event;
+import br.com.catraca.domain.TicketStatus;
 import br.com.catraca.testsupport.IntegrationTestBase;
 import java.net.URI;
 import java.util.List;
@@ -68,6 +72,36 @@ class PartnerSecurityIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void comChaveCompraSemCsrfESemCookieResponde202SemCriarSessao() {
+        Event event = fixtures.publishedEvent(testUsers.organizerA().id(), 5, 10000);
+        MvcTestResult result = mvc.post().uri("/api/partner/events/{id}/purchases", event.getId()).header(HEADER, KEY)
+                .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY).exchange();
+        assertThat(result).hasStatus(202);
+        assertJson(result, "compra com chave");
+        assertStateless(result, "compra com chave");
+    }
+
+    @Test
+    void chaveVemAntesDoCorpoInvalidoDoEventoForaDeVendaEDoEsgotado() {
+        Event soldOut = fixtures.publishedEvent(testUsers.organizerA().id(), 1, 10000);
+        fixtures.ticket(soldOut.getId(), TicketStatus.PENDING);
+        Event draft = fixtures.draftEvent(testUsers.organizerA().id());
+        for (String key : new String[] {null, "errada"}) {
+            for (String eventId : List.of("evt_00000000", draft.getId(), soldOut.getId())) {
+                String description = "chave " + key + " em " + eventId;
+                assertError(purchase(eventId, key, MediaType.TEXT_PLAIN, "x"), 401, "unauthorized",
+                        description + " (text/plain)");
+                assertError(purchase(eventId, key, MediaType.APPLICATION_JSON,
+                                "{\"buyerEmail\":\"ana@\",\"cardNumber\":\"123\"}"), 401, "unauthorized",
+                        description + " (corpo inválido)");
+                assertError(purchase(eventId, key, MediaType.APPLICATION_JSON, VALID_BODY), 401, "unauthorized",
+                        description + " (corpo válido)");
+            }
+        }
+        assertThat(jdbc.queryForObject("select count(*) from tickets", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void cadeiaDaF01ContinuaIgualComOCabecalhoDaChave() {
         for (String path : List.of("/organizador/eventos", "/meus-ingressos")) {
             MvcTestResult result = mvc.get().uri(path).header(HEADER, KEY).exchange();
@@ -85,6 +119,15 @@ class PartnerSecurityIntegrationTest extends IntegrationTestBase {
         MvcTestResult result = mvc.post().uri("/organizador/eventos").header(HEADER, KEY).exchange();
         assertThat(result.getResponse().getStatus()).isIn(302, 403);
         assertThat(result.getResponse().getStatus()).isNotEqualTo(401);
+    }
+
+    private MvcTestResult purchase(String eventId, String key, MediaType contentType, String content) {
+        MockMvcRequestBuilder request = mvc.post().uri("/api/partner/events/{id}/purchases", eventId)
+                .contentType(contentType).content(content);
+        if (key != null) {
+            request.header(HEADER, key);
+        }
+        return request.exchange();
     }
 
     private record Route(String name, java.util.function.Supplier<MockMvcRequestBuilder> builder) {
