@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="secao">
+  <h2>Seção A</h2>
+  <p id="teste-a-evento" th:text="${secao.eventId}">evt_x</p>
+  <p id="teste-a-status" th:text="${secao.eventStatus}">DRAFT</p>
+  <p id="teste-a-organizador" th:text="${secao.organizerName}">Organizador</p>
+  <p id="teste-a-mensagem" th:if="${secao.message}" th:text="${secao.message}">mensagem</p>
+  <form id="teste-a-form" method="post" th:action="@{/organizador/eventos/{id}/teste-flash(id=${secao.eventId})}">
+    <button type="submit">Enviar</button>
+  </form>
+</div>
+</body>
+</html>

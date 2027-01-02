@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import br.com.catraca.domain.Event;
-import br.com.catraca.domain.EventStatus;
+import br.com.catraca.domain.TicketStatus;
+import br.com.catraca.events.EventForm;
 import br.com.catraca.identity.CurrentUser;
 import br.com.catraca.testsupport.BrowserSession;
 import br.com.catraca.testsupport.IntegrationTestBase;
@@ -18,8 +19,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -32,7 +35,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
- * Páginas da F02 com Spring Security ativo (spec F02, seção 7): lista, criação, CX-01.
+ * Páginas da F02 com Spring Security ativo (spec F02, seção 7): lista, criação, página de gestão,
+ * edição, publicação, evento cancelado (409), evento de outro organizador (404) e CX-01.
  * Servidor real (RANDOM_PORT) só para a página "Acesso negado", que o MockMvc não renderiza.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -265,7 +269,260 @@ class EventPagesIntegrationTest extends IntegrationTestBase {
         assertThat(jdbc.queryForObject("select count(*) from events", Integer.class)).isEqualTo(1);
     }
 
+    // ---------------------------------------------------------------- página de gestão (R04)
+
+    @Test
+    void paginaDeGestaoComResumoEIdsDaSpec() {
+        String id = eventIdFrom(post(a, "/organizador/eventos", "name=Jazz no Porão", "startsAt=" + FUTURO,
+                "venue=Porão", "capacity=5", "price=100"));
+
+        MvcTestResult page = get(a, "/organizador/eventos/" + id);
+
+        assertThat(page).hasStatusOk().hasViewName(ManagementPage.VIEW).bodyText()
+                .contains("<h1 id=\"evento-nome\">Jazz no Porão</h1>")
+                .contains("<dl id=\"evento-resumo\">")
+                .contains("<dd id=\"evento-status\">rascunho</dd>")
+                .contains("<dd id=\"evento-inicio\">05/12/2030 21:00</dd>")
+                .contains("<dd id=\"evento-local\">Porão</dd>")
+                .contains("<dd id=\"evento-lotacao\">5</dd>")
+                .contains("<dd id=\"evento-preco\">R$ 100,00</dd>")
+                .contains("<dd id=\"evento-vagas-ocupadas\">0</dd>")
+                .contains("<dd id=\"evento-vagas-disponiveis\">5</dd>")
+                .contains("<div id=\"evento-acoes\">")
+                .contains("href=\"/organizador/eventos\"");
+    }
+
+    @Test
+    void vagasDoResumoVemDoCalculoDeVagas() {
+        Event event = fixtures.publishedEvent(a.id(), 10, 10000);
+        for (var status : List.of(TicketStatus.PENDING,
+                TicketStatus.PENDING, TicketStatus.CONFIRMED,
+                TicketStatus.CONFIRMED, TicketStatus.CONFIRMED,
+                TicketStatus.DECLINED, TicketStatus.CANCELLED,
+                TicketStatus.REFUNDED)) {
+            fixtures.ticket(event.getId(), status);
+        }
+        assertThat(get(a, "/organizador/eventos/" + event.getId())).bodyText()
+                .contains("<dd id=\"evento-lotacao\">10</dd>")
+                .contains("<dd id=\"evento-vagas-ocupadas\">5</dd>")
+                .contains("<dd id=\"evento-vagas-disponiveis\">5</dd>");
+
+        fixtures.cancel(event.getId());
+        assertThat(get(a, "/organizador/eventos/" + event.getId())).hasStatusOk().bodyText()
+                .contains("<dd id=\"evento-status\">cancelado</dd>")
+                .contains("<dd id=\"evento-vagas-disponiveis\">0</dd>");
+    }
+
+    @Test
+    void acoesConformeOStatus() {
+        Event draft = fixtures.draftEvent(a.id());
+        Event published = fixtures.publishedEvent(a.id());
+        Event cancelled = fixtures.cancelledEvent(a.id(), 5, 10000);
+
+        assertThat(get(a, "/organizador/eventos/" + draft.getId())).bodyText()
+                .contains("<a id=\"acao-editar\" href=\"/organizador/eventos/" + draft.getId() + "/editar\">Editar</a>")
+                .contains("<form id=\"acao-publicar\" method=\"post\" action=\"/organizador/eventos/" + draft.getId()
+                        + "/publicar\">")
+                .contains("<dd id=\"evento-status\">rascunho</dd>");
+        assertThat(get(a, "/organizador/eventos/" + published.getId())).bodyText()
+                .contains("id=\"acao-editar\"")
+                .doesNotContain("id=\"acao-publicar\"")
+                .doesNotContain("/publicar")
+                .contains("<dd id=\"evento-status\">publicado</dd>");
+        assertThat(get(a, "/organizador/eventos/" + cancelled.getId())).hasStatusOk().bodyText()
+                .doesNotContain("id=\"acao-editar\"")
+                .doesNotContain("id=\"acao-publicar\"")
+                .doesNotContain("/organizador/eventos/" + cancelled.getId() + "/editar")
+                .doesNotContain("/organizador/eventos/" + cancelled.getId() + "/publicar")
+                .contains("<dd id=\"evento-status\">cancelado</dd>");
+    }
+
+    @Test
+    void urlPropriaDeCadaEventoLinkadaNaLista() {
+        Event one = fixtures.draftEvent(a.id());
+        Event two = fixtures.draftEvent(a.id());
+        assertThat(get(a, "/organizador/eventos")).bodyText()
+                .contains("href=\"/organizador/eventos/" + one.getId() + "\"")
+                .contains("href=\"/organizador/eventos/" + two.getId() + "\"");
+        assertThat(get(a, "/organizador/eventos/" + one.getId())).bodyText().contains(one.getId())
+                .doesNotContain(two.getId());
+    }
+
+    // ---------------------------------------------------------------- editar
+
+    @Test
+    void edicaoPrePreenchida() {
+        String id = eventIdFrom(post(a, "/organizador/eventos", "name=CT10 Show", "startsAt=" + FUTURO,
+                "venue=Porão", "capacity=5", "price=12345,67"));
+        assertThat(get(a, "/organizador/eventos/" + id + "/editar")).hasStatusOk().bodyText()
+                .contains("<title>Editar evento · Catraca</title>")
+                .contains("<h1 id=\"form-titulo\">Editar evento</h1>")
+                .contains("action=\"/organizador/eventos/" + id + "/editar\"")
+                .contains("name=\"_csrf\"")
+                .contains("value=\"CT10 Show\"")
+                .contains("value=\"2030-12-05T21:00\"")
+                .contains("value=\"Porão\"")
+                .contains("value=\"5\"")
+                .contains("value=\"12345,67\"");
+    }
+
+    @Test
+    void edicaoValidaRedirecionaEAtualizaAPagina() {
+        Event event = fixtures.draftEvent(a.id());
+        MvcTestResult result = post(a, "/organizador/eventos/" + event.getId() + "/editar", "name=CT10 novo",
+                "startsAt=2031-01-15T19:00", "venue=Teatro Novo", "capacity=7", "price=120,50");
+        assertThat(result).hasStatus(302);
+        assertThat(result.getResponse().getHeader("Location")).isEqualTo("/organizador/eventos/" + event.getId());
+
+        assertThat(get(a, "/organizador/eventos/" + event.getId())).bodyText()
+                .contains("<h1 id=\"evento-nome\">CT10 novo</h1>")
+                .contains("<dd id=\"evento-inicio\">15/01/2031 19:00</dd>")
+                .contains("<dd id=\"evento-local\">Teatro Novo</dd>")
+                .contains("<dd id=\"evento-lotacao\">7</dd>")
+                .contains("<dd id=\"evento-preco\">R$ 120,50</dd>")
+                .contains("<dd id=\"evento-status\">rascunho</dd>");
+    }
+
+    @Test
+    void edicaoInvalidaResponde422NoFormularioDeEdicao() {
+        Event event = fixtures.publishedEvent(a.id());
+        MvcTestResult result = post(a, "/organizador/eventos/" + event.getId() + "/editar", "name=Editado",
+                "startsAt=2020-01-10T20:00", "venue=Porão", "capacity=5", "price=100");
+        assertThat(result).hasStatus(422).bodyText()
+                .contains("<p class=\"erro\" id=\"erro-startsAt\">A data de início precisa estar no futuro.</p>")
+                .contains("<h1 id=\"form-titulo\">Editar evento</h1>")
+                .contains("action=\"/organizador/eventos/" + event.getId() + "/editar\"")
+                .contains("value=\"Editado\"")
+                .contains("value=\"2020-01-10T20:00\"");
+        assertThat(result.getResponse().getHeader("Location")).isNull();
+        assertThat(jdbc.queryForObject("select name from events where id = ?", String.class, event.getId()))
+                .isEqualTo("Evento de teste");
+    }
+
+    @Test
+    void edicaoAbaixoDasVagasOcupadasResponde422ComN() {
+        Event event = fixtures.publishedEvent(a.id(), 5, 10000);
+        fixtures.ticket(event.getId(), TicketStatus.PENDING);
+        fixtures.ticket(event.getId(), TicketStatus.CONFIRMED);
+        fixtures.ticket(event.getId(), TicketStatus.CONFIRMED);
+
+        MvcTestResult below = post(a, "/organizador/eventos/" + event.getId() + "/editar", editFields(event, "2"));
+        assertThat(below).hasStatus(422).bodyText().contains(
+                "<p class=\"erro\" id=\"erro-capacity\">A lotação não pode ficar menor que as vagas ocupadas (3).</p>");
+        assertThat(post(a, "/organizador/eventos/" + event.getId() + "/editar", editFields(event, "3")))
+                .hasStatus(302);
+        assertThat(get(a, "/organizador/eventos/" + event.getId())).bodyText()
+                .contains("<dd id=\"evento-vagas-disponiveis\">0</dd>");
+        assertThat(post(a, "/organizador/eventos/" + event.getId() + "/editar", editFields(event, "8")))
+                .hasStatus(302);
+        assertThat(get(a, "/organizador/eventos/" + event.getId())).bodyText()
+                .contains("<dd id=\"evento-vagas-disponiveis\">5</dd>");
+    }
+
+    @Test
+    void eventoCujaDataJaPassouMostraAEdicaoMasRecusaOEnvio() {
+        Event event = fixtures.publishedEvent(a.id());
+        clock.setInstant(event.getStartsAt().plus(Duration.ofDays(1)));
+
+        assertThat(get(a, "/organizador/eventos/" + event.getId() + "/editar")).hasStatusOk().bodyText()
+                .contains("value=\"2027-01-29T12:00\"");
+        MvcTestResult result = post(a, "/organizador/eventos/" + event.getId() + "/editar", "name=Evento de teste",
+                "startsAt=2027-01-29T12:00", "venue=Local de teste", "capacity=6", "price=150");
+        assertThat(result).hasStatus(422).bodyText().contains("A data de início precisa estar no futuro.");
+        assertThat(jdbc.queryForMap("select capacity, price_cents from events where id = ?", event.getId()))
+                .containsEntry("capacity", 10).containsEntry("price_cents", 10000L);
+    }
+
+    // ---------------------------------------------------------------- publicar
+
+    @Test
+    void publicarRedirecionaEDepoisFicaSemOFormulario() {
+        Event event = fixtures.draftEvent(a.id());
+        MvcTestResult first = post(a, "/organizador/eventos/" + event.getId() + "/publicar");
+        assertThat(first).hasStatus(302);
+        assertThat(first.getResponse().getHeader("Location")).isEqualTo("/organizador/eventos/" + event.getId());
+        assertThat(get(a, "/organizador/eventos/" + event.getId())).bodyText()
+                .contains("<dd id=\"evento-status\">publicado</dd>").doesNotContain("id=\"acao-publicar\"");
+        Timestamp publishedAt = jdbc.queryForObject("select published_at from events where id = ?",
+                Timestamp.class, event.getId());
+        assertThat(publishedAt.toInstant()).isEqualTo(clock.instant());
+
+        clock.advance(Duration.ofMinutes(5));
+        MvcTestResult second = post(a, "/organizador/eventos/" + event.getId() + "/publicar");
+        assertThat(second).hasStatus(302);
+        assertThat(jdbc.queryForObject("select published_at from events where id = ?", Timestamp.class,
+                event.getId())).isEqualTo(publishedAt);
+    }
+
+    // ---------------------------------------------------------------- cancelado (R11)
+
+    @Test
+    void canceladoResponde409EmEditarEPublicarSemMudarNada() {
+        Event event = fixtures.cancelledEvent(a.id(), 5, 10000);
+        Map<String, Object> before = jdbc.queryForMap("select * from events where id = ?", event.getId());
+
+        MvcTestResult getEdit = get(a, "/organizador/eventos/" + event.getId() + "/editar");
+        assertThat(getEdit).hasStatus(409).bodyText()
+                .contains("Evento cancelado não pode ser editado nem publicado.")
+                .contains("href=\"/organizador/eventos/" + event.getId() + "\"")
+                .doesNotContain("name=\"capacity\"");
+        MvcTestResult postEdit = post(a, "/organizador/eventos/" + event.getId() + "/editar", "name=Editado",
+                "startsAt=" + FUTURO, "venue=Outro", "capacity=50", "price=999");
+        assertThat(postEdit).hasStatus(409).bodyText().contains("Evento cancelado não pode ser editado nem publicado.");
+        MvcTestResult invalidEdit = post(a, "/organizador/eventos/" + event.getId() + "/editar", "name=",
+                "startsAt=" + FUTURO, "venue=", "capacity=0", "price=0");
+        assertThat(invalidEdit).as("409 antes de 422").hasStatus(409);
+        MvcTestResult publish = post(a, "/organizador/eventos/" + event.getId() + "/publicar");
+        assertThat(publish).hasStatus(409).bodyText().contains("Evento cancelado não pode ser editado nem publicado.");
+
+        assertThat(jdbc.queryForMap("select * from events where id = ?", event.getId())).isEqualTo(before);
+    }
+
+    // ---------------------------------------------------------------- outro organizador (R13)
+
+    @Test
+    void outroOrganizadorRecebe404SemNenhumDadoEmTodasAsRotas() {
+        String id = eventIdFrom(post(a, "/organizador/eventos", "name=CT11 secreto", "startsAt=" + FUTURO,
+                "venue=Local Secreto", "capacity=5", "price=123,45"));
+        Map<String, Object> before = jdbc.queryForMap("select * from events where id = ?", id);
+        List<MvcTestResult> responses = List.of(
+                get(b, "/organizador/eventos/" + id),
+                get(b, "/organizador/eventos/" + id + "/editar"),
+                post(b, "/organizador/eventos/" + id + "/editar", "name=Sequestrado", "startsAt=" + FUTURO,
+                        "venue=Outro", "capacity=9", "price=1"),
+                post(b, "/organizador/eventos/" + id + "/editar", "name=", "startsAt=x", "venue=", "capacity=0",
+                        "price=0"),
+                post(b, "/organizador/eventos/" + id + "/publicar"),
+                get(b, "/organizador/eventos/evt_zzzzzzzz"),
+                get(b, "/organizador/eventos/evt_zzzzzzzz/editar"),
+                post(b, "/organizador/eventos/evt_zzzzzzzz/publicar"));
+        for (MvcTestResult response : responses) {
+            String path = response.getRequest().getRequestURI();
+            assertThat(response).as(path).hasStatus(404).hasViewName("events/nao-encontrado");
+            assertThat(count(body(response), "Evento não encontrado.")).as(path).isEqualTo(1);
+            assertThat(body(response)).as(path)
+                    .doesNotContain(id).doesNotContain("CT11 secreto").doesNotContain("Local Secreto")
+                    .doesNotContain("123,45").doesNotContain("Sequestrado").doesNotContain("evt_zzzzzzzz");
+        }
+        assertThat(body(get(b, "/organizador/eventos"))).doesNotContain(id).doesNotContain("CT11 secreto");
+        assertThat(jdbc.queryForMap("select * from events where id = ?", id)).isEqualTo(before);
+    }
+
+    @Test
+    void canceladoDeOutroOrganizadorResponde404EnaoO409() {
+        Event event = fixtures.cancelledEvent(a.id(), 5, 10000);
+        assertThat(get(b, "/organizador/eventos/" + event.getId() + "/editar")).hasStatus(404);
+        assertThat(post(b, "/organizador/eventos/" + event.getId() + "/editar", "name=X")).hasStatus(404);
+        assertThat(post(b, "/organizador/eventos/" + event.getId() + "/publicar")).hasStatus(404);
+    }
+
     // ---------------------------------------------------------------- apoio
+
+    private static String[] editFields(Event event, String capacity) {
+        EventForm form = EventForm.of(event);
+        return new String[] {"name=" + form.getName(), "startsAt=" + form.getStartsAt(), "venue=" + form.getVenue(),
+                "capacity=" + capacity, "price=" + form.getPrice()};
+    }
 
     private static List<String> getRoutes(Event event) {
         return List.of("/organizador", "/organizador/eventos", "/organizador/eventos/novo",
@@ -279,7 +536,7 @@ class EventPagesIntegrationTest extends IntegrationTestBase {
 
     private static String[] withField(String override) {
         String field = override.substring(0, override.indexOf('=') + 1);
-        List<String> fields = new java.util.ArrayList<>(List.of("name=Show", "startsAt=" + FUTURO, "venue=Porão",
+        List<String> fields = new ArrayList<>(List.of("name=Show", "startsAt=" + FUTURO, "venue=Porão",
                 "capacity=5", "price=100"));
         fields.replaceAll(f -> f.startsWith(field) ? override : f);
         return fields.toArray(String[]::new);
@@ -319,7 +576,7 @@ class EventPagesIntegrationTest extends IntegrationTestBase {
 
     static List<String> rowIds(String body) {
         Matcher matcher = Pattern.compile("data-evento-id=\"(evt_[a-z0-9]{8})\"").matcher(body);
-        List<String> ids = new java.util.ArrayList<>();
+        List<String> ids = new ArrayList<>();
         while (matcher.find()) {
             ids.add(matcher.group(1));
         }

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="bloco">
+  <h2>Seção B</h2>
+  <p id="teste-b-evento" th:text="${secao.eventId}">evt_x</p>
+  <p id="teste-b-organizador" th:text="${secao.organizerName}">Organizador</p>
+  <p id="teste-b-atributo" th:if="${secao.attribute}" th:text="${secao.attribute}">atributo</p>
+  <p id="teste-b-viu-evento" th:text="${secao.sawEventAttribute}">true</p>
+</div>
+<div th:fragment="secao">
+  <p>fragmento padrão que não deve aparecer</p>
+</div>
+</body>
+</html>
