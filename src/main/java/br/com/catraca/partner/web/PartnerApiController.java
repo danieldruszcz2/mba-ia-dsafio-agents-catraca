@@ -6,6 +6,7 @@ import br.com.catraca.partner.PartnerEventQuery;
 import br.com.catraca.partner.PartnerEventResponse;
 import br.com.catraca.partner.PartnerPurchaseRequest;
 import br.com.catraca.partner.PartnerPurchaseResponse;
+import br.com.catraca.partner.PartnerTicketQuery;
 import br.com.catraca.sales.PurchaseCommand;
 import br.com.catraca.sales.PurchaseResult;
 import br.com.catraca.sales.PurchaseResult.Accepted;
@@ -36,10 +37,13 @@ public class PartnerApiController {
 
     private final PartnerEventQuery partnerEventQuery;
     private final PurchaseService purchaseService;
+    private final PartnerTicketQuery partnerTicketQuery;
 
-    public PartnerApiController(PartnerEventQuery partnerEventQuery, PurchaseService purchaseService) {
+    public PartnerApiController(PartnerEventQuery partnerEventQuery, PurchaseService purchaseService,
+                                PartnerTicketQuery partnerTicketQuery) {
         this.partnerEventQuery = partnerEventQuery;
         this.purchaseService = purchaseService;
+        this.partnerTicketQuery = partnerTicketQuery;
     }
 
     /** 200 com partnerEventQuery.listOnSale(). */
@@ -69,6 +73,15 @@ public class PartnerApiController {
             case EventNotAvailable notAvailable -> PartnerErrors.entity(404, PartnerErrors.EVENT_NOT_AVAILABLE);
             case SoldOut soldOut -> PartnerErrors.entity(409, PartnerErrors.SOLD_OUT);
         };
+    }
+
+    /** 200 com o ingresso (qualquer canal); vazio → 404 ticket_not_found (D9: o formato do id não é validado). */
+    @GetMapping("/tickets/{ticketId}")
+    public ResponseEntity<?> ticket(@PathVariable String ticketId) {
+        return partnerTicketQuery.find(ticketId)
+                .<ResponseEntity<?>>map(ticket -> ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                        .body(ticket))
+                .orElseGet(() -> PartnerErrors.entity(404, PartnerErrors.TICKET_NOT_FOUND));
     }
 
     /** Qualquer outra rota ou método sob /api/partner/** (já autenticado) → 404 not_found (D3). */
