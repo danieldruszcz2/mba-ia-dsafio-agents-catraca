@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Meus ingressos · Catraca</title>
+</head>
+<body>
+<main>
+  <h1>Meus ingressos</h1>
+  <p data-role="purchase-notice" th:if="${purchaseNotice}">Compra recebida! O ingresso fica pendente até a resposta do pagamento.</p>
+  <table id="meus-ingressos" th:unless="${#lists.isEmpty(tickets)}">
+    <thead>
+      <tr><th>Evento</th><th>Data</th><th>Status</th><th>Código</th><th>Valor</th></tr>
+    </thead>
+    <tbody>
+      <tr th:each="t : ${tickets}" th:attr="data-ticket-id=${t.ticketId},data-event-id=${t.eventId}">
+        <td data-col="event" th:text="${t.eventName}">Jazz no Porão</td>
+        <td data-col="starts-at" th:text="${@fmt.dateTime(t.eventStartsAt)}">05/02/2027 21:00</td>
+        <td data-col="status" th:text="${t.statusLabel()}">pendente</td>
+        <td data-col="code" th:text="${t.code}">K7Q2M9XA</td>
+        <td data-col="price" th:text="${@fmt.money(t.priceCents)}">R$ 100,00</td>
+      </tr>
+    </tbody>
+  </table>
+  <p data-role="empty" th:if="${#lists.isEmpty(tickets)}">Você ainda não tem ingressos.</p>
+</main>
+</body>
+</html>
