@@ -1,6 +1,6 @@
 {
   "projeto": "catraca",
-  "atualizadoEm": "2027-01-02T02:14:00-03:00",
+  "atualizadoEm": "2027-01-02T02:15:00-03:00",
   "statusPossiveis": ["planejada", "especificada", "em_implementacao", "em_avaliacao", "reprovada", "concluida"],
   "features": {
     "F01": {
@@ -34,8 +34,8 @@
       "nome": "API de parceiros",
       "wave": 4,
       "pasta": "docs/features/F04-api-parceiros",
-      "status": "especificada",
-      "branch": null,
+      "status": "em_implementacao",
+      "branch": "feat/F04-api-parceiros",
       "pr": null,
       "relatorioMaisRecente": null
     },
@@ -43,8 +43,8 @@
       "nome": "Check-in",
       "wave": 4,
       "pasta": "docs/features/F05-checkin",
-      "status": "especificada",
-      "branch": null,
+      "status": "em_implementacao",
+      "branch": "feat/F05-checkin",
       "pr": null,
       "relatorioMaisRecente": null
     },
@@ -52,8 +52,8 @@
       "nome": "Painel",
       "wave": 4,
       "pasta": "docs/features/F06-painel",
-      "status": "especificada",
-      "branch": null,
+      "status": "em_implementacao",
+      "branch": "feat/F06-painel",
       "pr": null,
       "relatorioMaisRecente": null
     },
