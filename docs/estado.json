@@ -1,6 +1,6 @@
 {
   "projeto": "catraca",
-  "atualizadoEm": "2027-01-02T00:22:00-03:00",
+  "atualizadoEm": "2027-01-02T00:57:00-03:00",
   "statusPossiveis": ["planejada", "especificada", "em_implementacao", "em_avaliacao", "reprovada", "concluida"],
   "features": {
     "F01": {
@@ -16,7 +16,7 @@
       "nome": "Gestão de eventos",
       "wave": 2,
       "pasta": "docs/features/F02-eventos",
-      "status": "em_implementacao",
+      "status": "em_avaliacao",
       "branch": "feat/F02-eventos",
       "pr": null,
       "relatorioMaisRecente": null
