@@ -21,6 +21,7 @@ Venda de ingressos para eventos pequenos: vitrine pública, compra com gateway d
 | Produto (`$WEB`)          | `http://localhost:8080`                   |
 | API de parceiros (`$API`) | `http://localhost:8080` (rotas em `/api/partner/...`) |
 | Área do organizador       | `http://localhost:8080/organizador`       |
+| Meus eventos (organizador) | `http://localhost:8080/organizador/eventos` (página de gestão de cada evento em `/organizador/eventos/{id}`) |
 
 ## Credenciais
 
