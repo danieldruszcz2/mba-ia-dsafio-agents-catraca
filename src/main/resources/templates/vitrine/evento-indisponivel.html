@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Evento não encontrado · Catraca</title>
+</head>
+<body>
+<main>
+  <h1 data-role="unavailable">Evento não encontrado.</h1>
+  <p data-role="purchase-error" th:if="${purchaseError != null}" th:text="${purchaseError}">Informe os 16 dígitos do número do cartão, sem espaços.</p>
+  <p><a th:href="@{/}">Voltar à vitrine</a></p>
+</main>
+</body>
+</html>

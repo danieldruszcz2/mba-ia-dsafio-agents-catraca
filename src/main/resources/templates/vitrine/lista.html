@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Vitrine · Catraca</title>
+</head>
+<body>
+<main>
+  <h1>Eventos à venda</h1>
+  <ul id="vitrine-eventos" th:unless="${#lists.isEmpty(events)}">
+    <li th:each="e : ${events}" th:attr="data-event-id=${e.id}">
+      <a th:href="@{/eventos/{id}(id=${e.id})}" data-col="name" th:text="${e.name}">Jazz no Porão</a>
+      <span data-col="starts-at" th:text="${e.startsAt}">05/02/2027 21:00</span> · <span data-col="venue" th:text="${e.venue}">Bar X</span> · <span data-col="price" th:text="${e.price}">R$ 100,00</span>
+      <span>Vagas disponíveis: <span data-col="available-seats" th:text="${e.availableSeats}">2</span></span>
+      <strong data-role="sold-out" th:if="${e.soldOut()}">Ingressos esgotados</strong>
+    </li>
+  </ul>
+  <p data-role="empty" th:if="${#lists.isEmpty(events)}">Nenhum evento à venda no momento.</p>
+</main>
+</body>
+</html>

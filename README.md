@@ -22,6 +22,8 @@ Venda de ingressos para eventos pequenos: vitrine pública, compra com gateway d
 | API de parceiros (`$API`) | `http://localhost:8080` (rotas em `/api/partner/...`) |
 | Área do organizador       | `http://localhost:8080/organizador`       |
 | Meus eventos (organizador) | `http://localhost:8080/organizador/eventos` (página de gestão de cada evento em `/organizador/eventos/{id}`) |
+| Vitrine (pública)         | `http://localhost:8080/` (página de cada evento à venda em `/eventos/{id}`) |
+| Meus ingressos (participante) | `http://localhost:8080/meus-ingressos`  |
 
 ## Credenciais
 
@@ -64,5 +66,20 @@ _A preencher ao longo da entrega:_
 
 - **Stack e por quê**
 - **Como R07 (lotação sob concorrência) foi garantida**
+  Toda compra (vitrine e, a partir da F04, API de parceiros) passa por um único serviço, `sales.PurchaseService.purchase`, numa transação só:
+  valida o pedido, trava a linha do evento com `SELECT ... FOR UPDATE` (`EventCatalog.findOnSaleForUpdate`, a
+  primeira carga do evento na transação), conta as vagas ocupadas (`PENDING + CONFIRMED`), grava o ingresso
+  pendente e o job do gateway, e faz commit. Compras do mesmo evento ficam em fila no lock; cada uma vê as
+  anteriores já gravadas, então a última vaga vai para uma só e as demais recebem "esgotado". Edição e publicação
+  de evento (F02) travam a mesma linha, e o cancelamento (F07) segue a mesma regra. Prova nos gates: `PurchaseConcurrencyTest` (30 compras
+  simultâneas por rodada, lotação 5, exatamente 5 aceitas, com amostragem das vagas ocupadas durante a rodada
+  e recusas liberando vagas em paralelo); no produto no ar, o CT-F03-10 dispara 30 POSTs juntos.
 - **Como a resposta assíncrona do gateway foi implementada**
+  A compra não espera o gateway: na mesma transação do ingresso grava um job em `payment_jobs` com o resultado
+  sorteado pelo gateway simulado (final do cartão, PRD seção 5) e o instante em que ele "responde"
+  (`due_at` = compra + atraso). Um worker agendado (a cada 200 ms) pega um job vencido por vez com
+  `FOR UPDATE SKIP LOCKED` e aplica o resultado com `UPDATE ... WHERE status = 'PENDING'`: ingresso que já não
+  está pendente (cancelado, por exemplo) fica como está, e o job é marcado processado. Como a fila é uma tabela,
+  respostas pendentes sobrevivem a um reinício e são aplicadas na subida seguinte. Os atrasos reais (2–4 s e
+  31–38 s) valem no modo padrão; só os gates os reduzem, com `GATEWAY_DELAY_SCALE=0.01`.
 - **Como a avaliação foi isolada do implementador**
