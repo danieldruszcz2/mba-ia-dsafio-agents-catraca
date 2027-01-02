@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Seção "Painel" (F06). A F02 envolve o fragmento em <section class="secao-gestao" id="secao-painel">.
+     Rótulos, ordem e ids são interface (contratos da F06 e da F07): não mude sem atualizá-los. -->
+<div th:fragment="secao">
+  <h2>Painel</h2>
+  <dl id="painel-indicadores">
+    <dt>Confirmados</dt>
+    <dd id="painel-confirmados" th:text="${secao.confirmados}">0</dd>
+    <dt>Pendentes</dt>
+    <dd id="painel-pendentes" th:text="${secao.pendentes}">0</dd>
+    <dt>Check-ins</dt>
+    <dd id="painel-checkins" th:text="${secao.checkins}">0</dd>
+    <dt>Vagas disponíveis</dt>
+    <dd id="painel-vagas-disponiveis" th:text="${secao.vagasDisponiveis}">0</dd>
+    <dt>Receita</dt>
+    <dd id="painel-receita" th:text="${secao.receita}">R$ 0,00</dd>
+    <dt>Estornados</dt>
+    <dd id="painel-estornados" th:text="${secao.estornados}">0</dd>
+  </dl>
+</div>
+</body>
+</html>
