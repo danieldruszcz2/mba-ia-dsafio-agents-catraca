@@ -83,4 +83,16 @@ _A preencher ao longo da entrega:_
   está pendente (cancelado, por exemplo) fica como está, e o job é marcado processado. Como a fila é uma tabela,
   respostas pendentes sobrevivem a um reinício e são aplicadas na subida seguinte. Os atrasos reais (2–4 s e
   31–38 s) valem no modo padrão; só os gates os reduzem, com `GATEWAY_DELAY_SCALE=0.01`.
+- **Como o check-in evita liberar a mesma entrada duas vezes**
+  O check-in (`checkin.CheckinService`) lê o ingresso e o status do evento dele numa única consulta com junção
+  (`findStateByCode`), aplica a lista de R10 e, só se der `Entrada liberada`, grava com uma atualização
+  condicional: `UPDATE tickets SET checked_in_at = ? WHERE id = ? AND status = 'CONFIRMED' AND checked_in_at IS
+  NULL`. Dois check-ins simultâneos do mesmo código leem o ingresso livre, mas só um `UPDATE` afeta a linha: o
+  outro espera o lock da linha, o PostgreSQL reavalia o `WHERE` na versão já gravada e nenhuma linha muda. Esse
+  perdedor relê o ingresso e responde `Ingresso já utilizado` (ou `Evento cancelado`, se o cancelamento comitou
+  no meio). O evento não é travado, então o check-in não espera as compras do mesmo evento, e o status do
+  ingresso nunca muda (só `checked_in_at`). Os triggers da F01 são a segunda barreira. Prova nos gates:
+  `CheckinConcurrencyTest` (10 rodadas de 20 check-ins simultâneos, sempre um só liberado; interleavings com
+  commit, rollback e cancelamento vistos em `pg_stat_activity`). No produto no ar, o CT-F05-09 dispara 10 POSTs
+  juntos de 10 sessões.
 - **Como a avaliação foi isolada do implementador**
