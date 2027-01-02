@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="secao">
+  <h2>Check-in</h2>
+  <p id="checkin-mensagem" th:if="${secao.message != null}" th:text="${secao.message}">Entrada liberada</p>
+  <form id="checkin-form" method="post"
+        th:action="@{/organizador/eventos/{id}/checkin(id=${secao.eventId})}">
+    <label for="checkin-codigo">Código do ingresso</label>
+    <input id="checkin-codigo" name="code" type="text" autocomplete="off" autocapitalize="characters" required>
+    <button type="submit">Validar entrada</button>
+  </form>
+</div>
+</body>
+</html>
