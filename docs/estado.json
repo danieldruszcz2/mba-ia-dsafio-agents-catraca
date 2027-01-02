@@ -1,13 +1,13 @@
 {
   "projeto": "catraca",
-  "atualizadoEm": "2026-12-31T19:30:00-03:00",
+  "atualizadoEm": "2027-01-02T10:00:00-03:00",
   "statusPossiveis": ["planejada", "especificada", "em_implementacao", "em_avaliacao", "reprovada", "concluida"],
   "features": {
     "F01": {
       "nome": "Fundação e identidade",
       "wave": 1,
       "pasta": "docs/features/F01-fundacao",
-      "status": "reprovada",
+      "status": "em_avaliacao",
       "branch": "feat/F01-fundacao",
       "pr": null,
       "relatorioMaisRecente": "docs/features/F01-fundacao/avaliacoes/2026-12-31-av01.md"
