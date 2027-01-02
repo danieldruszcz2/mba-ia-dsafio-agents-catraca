@@ -8,7 +8,7 @@ Acordo entre quem implementa e quem avalia. O avaliador executa **cada item** ab
 - Ambiente subido com `./scripts/up.sh` **no modo padrão** (sem definir `GATEWAY_DELAY_SCALE` nem `PARTNER_API_KEY`), com a seed carregada automaticamente.
 - Todos os comandos rodam em **bash**, na raiz do clone (o `docker compose exec` precisa do `compose.yaml`), no mesmo terminal e na ordem deste contrato: os itens reaproveitam variáveis dos anteriores.
 - Contas da seed e chave de parceiro: seção Credenciais do README.
-- Criação e publicação de eventos (F02) e compra na vitrine (F03) usam os scripts da F01: `scripts/login.sh <email> <senha> <cookiejar>` grava a sessão no cookie jar; `scripts/post.sh <cookiejar> <caminho> [campo=valor...]` faz o POST com o token CSRF e imprime `HTTP <código>`, depois `Location: <url>`, depois o corpo.
+- Criação e publicação de eventos (F02) e compra na vitrine (F03) usam os scripts da F01: `scripts/login.sh <email> <senha> <cookiejar>` grava a sessão no cookie jar; `scripts/post.sh <cookiejar> <caminho> [campo=valor...]` faz o POST com o token CSRF e imprime `HTTP <código>`, depois `Location: <url>`, depois o corpo. O endereço vem de `BASE_URL` ou `http://localhost:${APP_PORT:-8080}`, nos scripts e nas variáveis `WEB` e `API` dos ajudantes.
 - A F05 (check-in) é implementada em paralelo (W4) e a F07 (cancelamento) vem depois: o contrato não depende de nenhuma das duas. O CT-F04-07 e o CT-F04-08 simulam esses estados com `psql`, só com transições que os triggers da F01 aceitam: evento `PUBLISHED → CANCELLED` (com `cancelled_at`), ingresso `PENDING → CANCELLED`, `CONFIRMED → REFUNDED` e check-in (`checked_in_at`) em ingresso `CONFIRMED`. Nenhum ingresso é inserido direto no banco.
 - A ordem das chaves dentro de um objeto JSON não faz parte do contrato. Onde o resultado esperado mostra um JSON de sucesso, valem as chaves e os valores, em qualquer ordem. Os corpos de erro são comparados como texto exato.
 - Tempo total estimado: ~3 min, mais os gates (CT-F04-11) e o script de aceitação (CT-F04-12, ~90 s).
@@ -16,8 +16,8 @@ Acordo entre quem implementa e quem avalia. O avaliador executa **cada item** ab
 ### 1.1 Ajudantes (cole uma vez)
 
 ```bash
-export WEB=http://localhost:8080
-export API=http://localhost:8080
+export WEB=${BASE_URL:-http://localhost:${APP_PORT:-8080}}   # mesmo endereço dos scripts da F01
+export API=$WEB
 export KEY=catraca-parceiro-demo
 RUN=$(date +%s)                                   # sufixo único desta execução
 J=$(mktemp -d)                                    # cookie jars, respostas e cabeçalhos
