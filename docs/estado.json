@@ -25,8 +25,8 @@
       "nome": "Vitrine e compra",
       "wave": 3,
       "pasta": "docs/features/F03-vitrine-compra",
-      "status": "especificada",
-      "branch": null,
+      "status": "em_implementacao",
+      "branch": "feat/F03-vitrine-compra",
       "pr": null,
       "relatorioMaisRecente": null
     },
