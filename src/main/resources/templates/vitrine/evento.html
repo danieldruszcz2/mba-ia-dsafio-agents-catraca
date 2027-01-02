@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="|${event.name} · Catraca|">Evento · Catraca</title>
+</head>
+<body>
+<main>
+  <section th:attr="data-event-id=${event.id}">
+    <h1 data-col="name" th:text="${event.name}">Jazz no Porão</h1>
+    <p><span data-col="starts-at" th:text="${event.startsAt}">05/02/2027 21:00</span> · <span data-col="venue" th:text="${event.venue}">Bar X</span> · <span data-col="price" th:text="${event.price}">R$ 100,00</span></p>
+    <p><span>Vagas disponíveis: <span data-col="available-seats" th:text="${event.availableSeats}">2</span></span></p>
+    <p data-role="purchase-error" th:if="${purchaseError != null}" th:text="${purchaseError}">Informe os 16 dígitos do número do cartão, sem espaços.</p>
+    <form data-role="purchase-form" th:if="${showForm}" method="post" th:action="@{/eventos/{id}/comprar(id=${event.id})}">
+      <label>Número do cartão <input name="cardNumber" inputmode="numeric" maxlength="16" required></label>
+      <button type="submit">Comprar ingresso</button>
+    </form>
+    <p data-role="sold-out" th:if="${soldOut}">Ingressos esgotados</p>
+    <p data-role="organizer-notice" th:if="${organizerNotice}">Compras são feitas com uma conta de participante.</p>
+  </section>
+</main>
+</body>
+</html>
