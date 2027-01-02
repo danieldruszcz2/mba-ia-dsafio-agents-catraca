@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Evento não encontrado · Catraca</title>
+</head>
+<body>
+<main>
+  <h1 id="evento-nao-encontrado">Evento não encontrado.</h1>
+  <p><a id="link-meus-eventos" th:href="@{/organizador/eventos}">Voltar para Meus eventos</a></p>
+</main>
+</body>
+</html>
