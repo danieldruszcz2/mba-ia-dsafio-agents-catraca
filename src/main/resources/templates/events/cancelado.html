@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Evento cancelado · Catraca</title>
+</head>
+<body>
+<main>
+  <h1 id="evento-cancelado">Evento cancelado não pode ser editado nem publicado.</h1>
+  <p><a id="link-gestao" th:href="@{/organizador/eventos/{id}(id=${cancelledEventId})}">Voltar para a página de gestão do evento</a></p>
+</main>
+</body>
+</html>
