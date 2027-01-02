@@ -20,6 +20,9 @@ Venda de ingressos para eventos pequenos: vitrine pública, compra com gateway d
 | ------------------------- | ----------------------------------------- |
 | Produto (`$WEB`)          | `http://localhost:8080`                   |
 | API de parceiros (`$API`) | `http://localhost:8080` (rotas em `/api/partner/...`) |
+| API: eventos à venda      | `GET http://localhost:8080/api/partner/events` (cabeçalho `X-Api-Key`) |
+| API: comprar um ingresso  | `POST http://localhost:8080/api/partner/events/{eventId}/purchases` (corpo JSON `{"buyerEmail":"…","cardNumber":"…"}`) |
+| API: consultar ingresso   | `GET http://localhost:8080/api/partner/tickets/{ticketId}` |
 | Área do organizador       | `http://localhost:8080/organizador`       |
 | Meus eventos (organizador) | `http://localhost:8080/organizador/eventos` (página de gestão de cada evento em `/organizador/eventos/{id}`) |
 | Vitrine (pública)         | `http://localhost:8080/` (página de cada evento à venda em `/eventos/{id}`) |
@@ -33,6 +36,8 @@ Venda de ingressos para eventos pequenos: vitrine pública, compra com gateway d
 | Organizador B               | `organizador.b@catraca.test`   | `catraca123` |
 | Participante (seed)         | `participante@catraca.test`    | `catraca123` |
 | Chave de parceiro (`$KEY`)  | cabeçalho `X-Api-Key: catraca-parceiro-demo` | - |
+
+A aplicação lê a chave de parceiro da variável de ambiente `PARTNER_API_KEY`: sem ela vale a chave de demonstração acima, e um valor vazio impede a subida. O `compose.yaml` não repassa a variável, então o modo padrão (`./scripts/up.sh`) usa sempre a chave de demonstração.
 
 ## Mapa dos artefatos
 
