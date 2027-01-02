@@ -1,6 +1,6 @@
 {
   "projeto": "catraca",
-  "atualizadoEm": "2027-01-02T00:57:00-03:00",
+  "atualizadoEm": "2027-01-02T01:06:00-03:00",
   "statusPossiveis": ["planejada", "especificada", "em_implementacao", "em_avaliacao", "reprovada", "concluida"],
   "features": {
     "F01": {
@@ -16,10 +16,10 @@
       "nome": "Gestão de eventos",
       "wave": 2,
       "pasta": "docs/features/F02-eventos",
-      "status": "em_avaliacao",
+      "status": "concluida",
       "branch": "feat/F02-eventos",
-      "pr": null,
-      "relatorioMaisRecente": null
+      "pr": "https://github.com/danieldruszcz2/mba-ia-dsafio-agents-catraca/pull/2",
+      "relatorioMaisRecente": "docs/features/F02-eventos/avaliacoes/2027-01-02-av01.md"
     },
     "F03": {
       "nome": "Vitrine e compra",
