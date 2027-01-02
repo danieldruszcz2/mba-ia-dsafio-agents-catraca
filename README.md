@@ -57,6 +57,7 @@ Cada pasta de feature tem `spec.md`, `plano.md`, `contrato.md` e `avaliacoes/` (
 | ------- | ---- | -- | --------------------- |
 | F01 | W1 | [#1](https://github.com/danieldruszcz2/mba-ia-dsafio-agents-catraca/pull/1) | [`2027-01-02-av02.md`](docs/features/F01-fundacao/avaliacoes/2027-01-02-av02.md) |
 | F02 | W2 | [#2](https://github.com/danieldruszcz2/mba-ia-dsafio-agents-catraca/pull/2) | [`2027-01-02-av01.md`](docs/features/F02-eventos/avaliacoes/2027-01-02-av01.md) |
+| F03 | W3 | [#3](https://github.com/danieldruszcz2/mba-ia-dsafio-agents-catraca/pull/3) | [`2027-01-02-av01.md`](docs/features/F03-vitrine-compra/avaliacoes/2027-01-02-av01.md) |
 
 **PRs da wave paralela (W4):** _a preencher_
 

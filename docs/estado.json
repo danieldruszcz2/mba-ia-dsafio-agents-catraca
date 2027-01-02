@@ -1,6 +1,6 @@
 {
   "projeto": "catraca",
-  "atualizadoEm": "2027-01-02T02:03:00-03:00",
+  "atualizadoEm": "2027-01-02T02:14:00-03:00",
   "statusPossiveis": ["planejada", "especificada", "em_implementacao", "em_avaliacao", "reprovada", "concluida"],
   "features": {
     "F01": {
@@ -25,10 +25,10 @@
       "nome": "Vitrine e compra",
       "wave": 3,
       "pasta": "docs/features/F03-vitrine-compra",
-      "status": "em_avaliacao",
+      "status": "concluida",
       "branch": "feat/F03-vitrine-compra",
-      "pr": null,
-      "relatorioMaisRecente": null
+      "pr": "https://github.com/danieldruszcz2/mba-ia-dsafio-agents-catraca/pull/3",
+      "relatorioMaisRecente": "docs/features/F03-vitrine-compra/avaliacoes/2027-01-02-av01.md"
     },
     "F04": {
       "nome": "API de parceiros",
