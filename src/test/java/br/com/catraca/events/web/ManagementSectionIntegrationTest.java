@@ -115,8 +115,8 @@ class ManagementSectionIntegrationTest extends IntegrationTestBase {
     void appliesToFalsoOmiteAsSecoes() {
         Event other = fixtures.draftEvent(a.id()); // nome "Evento de teste": as seções de teste não se aplicam
         String body = body(page(a, other.getId()));
-        assertThat(body).contains("id=\"evento-resumo\"").doesNotContain("secao-gestao")
-                .doesNotContain("secao-teste");
+        // Só as seções de teste: seções de produção (painel, check-in) aparecem também em rascunho.
+        assertThat(body).contains("id=\"evento-resumo\"").doesNotContain("secao-teste");
     }
 
     @Test
