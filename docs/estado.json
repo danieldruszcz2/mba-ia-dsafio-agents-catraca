@@ -16,8 +16,8 @@
       "nome": "Gestão de eventos",
       "wave": 2,
       "pasta": "docs/features/F02-eventos",
-      "status": "especificada",
-      "branch": null,
+      "status": "em_implementacao",
+      "branch": "feat/F02-eventos",
       "pr": null,
       "relatorioMaisRecente": null
     },
