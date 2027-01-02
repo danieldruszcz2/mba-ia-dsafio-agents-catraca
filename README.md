@@ -83,4 +83,15 @@ _A preencher ao longo da entrega:_
   está pendente (cancelado, por exemplo) fica como está, e o job é marcado processado. Como a fila é uma tabela,
   respostas pendentes sobrevivem a um reinício e são aplicadas na subida seguinte. Os atrasos reais (2–4 s e
   31–38 s) valem no modo padrão; só os gates os reduzem, com `GATEWAY_DELAY_SCALE=0.01`.
+- **Como o painel calcula os indicadores**
+  O painel (F06) é uma seção da página de gestão, registrada pelo ponto de extensão `ManagementSection` da F02
+  (key `painel`, ordem 100), e só aparece depois da guarda de propriedade da página: outro organizador recebe
+  `404` sem nenhum número. Os números saem de uma única consulta agregada nos ingressos do evento
+  (`dashboard.DashboardQueries`, `COUNT(*) FILTER (WHERE …)` por status), então Confirmados, Pendentes,
+  Check-ins, Receita e Estornados vêm do mesmo snapshot e contam vitrine e API juntas (o canal não filtra).
+  A receita é a soma do `price_cents` gravado em cada ingresso confirmado na hora da compra (imutável por
+  trigger), nunca o preço atual do evento; pendentes, recusados, cancelados e estornados ficam fora. Check-ins
+  conta só confirmados com `checked_in_at`, então um estornado que tinha entrado conta só em Estornados. Vagas
+  disponíveis vêm do mesmo `SeatService` da F02 usado no resumo da página, na vitrine e na API (cancelado = 0).
+  Sem migration e sem contador desnormalizado: a fonte da verdade continua sendo o ingresso.
 - **Como a avaliação foi isolada do implementador**
